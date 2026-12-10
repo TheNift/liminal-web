@@ -245,7 +245,7 @@ function SharedScrollsProvider:HandleWindowStateChanged(snapshot)
     end
 end
 
-function SharedScrollsProvider:GetHostsForInn(innData, options)
+function SharedScrollsProvider:GetHostsForInn(innData)
     if not innData or not self:IsAvailable() or not self.lib.GetHosts then
         return {}
     end
@@ -255,7 +255,6 @@ function SharedScrollsProvider:GetHostsForInn(innData, options)
     end
 
     local selfNormalized = ns:NormalizePlayerName(UnitName("player") or "")
-    local excludeSelf = options and options.excludeSelf
     local results = {}
 
     for _, host in ipairs(hosts) do
@@ -264,7 +263,7 @@ function SharedScrollsProvider:GetHostsForInn(innData, options)
             local shortName = ns.SecretGuards:SafeString(host.name) or (fullName and (fullName:match("^([^%-]+)") or fullName))
             if fullName and fullName ~= "" then
                 local normalized = ns:NormalizePlayerName(fullName)
-                if (not excludeSelf) or (normalized ~= selfNormalized) then
+                if normalized ~= selfNormalized then
                     local classFilename = ns.SecretGuards:SafeString(host.class) or "MAGE"
                     local zoneName = ns.SecretGuards:SafeString(host.zone) or innData.zoneName or ""
                     local subzoneName = ns.SecretGuards:SafeString(host.subzone) or ""

@@ -53,7 +53,7 @@ local function SortMergedPlayers(left, right)
     return (left.name or "") < (right.name or "")
 end
 
-local function BuildMergedPlayers(basePlayers, innData, options)
+local function BuildMergedPlayers(basePlayers, innData)
     local merged = {}
     local byNormalized = {}
 
@@ -90,7 +90,7 @@ local function BuildMergedPlayers(basePlayers, innData, options)
     end
 
     if ns.SharedScrollsProvider and innData then
-        local sharedHosts = ns.SharedScrollsProvider:GetHostsForInn(innData, options)
+        local sharedHosts = ns.SharedScrollsProvider:GetHostsForInn(innData)
         for _, host in ipairs(sharedHosts) do
             local normalized = ns:NormalizePlayerName(host.name)
             local existing = normalized ~= "" and byNormalized[normalized] or nil
@@ -173,7 +173,6 @@ end
 function DiscoveryManager:GetCurrentOptions(forceRefresh)
     return {
         magesOnly = ns.Database:Get("magesOnly"),
-        excludeSelf = ns.Database:Get("excludeSelf"),
         forceRefresh = forceRefresh == true,
     }
 end
@@ -215,8 +214,7 @@ function DiscoveryManager:ScheduleRestingListRefresh()
         end
         local updatedPlayers = BuildMergedPlayers(
             DiscoveryManager.activeBasePlayers,
-            DiscoveryManager.activeInnData,
-            DiscoveryManager.activeOptions
+            DiscoveryManager.activeInnData
         )
         if HavePlayerListsChanged(ns.QueryStateMachine.players, updatedPlayers) then
             ns.QueryStateMachine:UpdatePlayers(updatedPlayers)
@@ -255,7 +253,7 @@ function DiscoveryManager:QueryInn(innData, forceRefresh)
                 return
             end
             DiscoveryManager.activeBasePlayers = players or {}
-            local mergedPlayers = BuildMergedPlayers(DiscoveryManager.activeBasePlayers, innData, options)
+            local mergedPlayers = BuildMergedPlayers(DiscoveryManager.activeBasePlayers, innData)
             ns.QueryStateMachine:Transition(QueryState.READY, {
                 innData = innData,
                 players = mergedPlayers,
@@ -272,7 +270,7 @@ function DiscoveryManager:QueryInn(innData, forceRefresh)
                 return
             end
             DiscoveryManager.activeBasePlayers = fallbackPlayers or {}
-            local mergedPlayers = BuildMergedPlayers(DiscoveryManager.activeBasePlayers, innData, options)
+            local mergedPlayers = BuildMergedPlayers(DiscoveryManager.activeBasePlayers, innData)
             local hasWhoCache = fallbackPlayers ~= nil and #fallbackPlayers > 0
             ns.QueryStateMachine:Transition(QueryState.THROTTLED, {
                 innData = innData,
@@ -290,7 +288,7 @@ function DiscoveryManager:QueryInn(innData, forceRefresh)
                 return
             end
             DiscoveryManager.activeBasePlayers = {}
-            local mergedPlayers = BuildMergedPlayers(DiscoveryManager.activeBasePlayers, innData, options)
+            local mergedPlayers = BuildMergedPlayers(DiscoveryManager.activeBasePlayers, innData)
             ns.QueryStateMachine:Transition(QueryState.TIMED_OUT, {
                 innData = innData,
                 players = mergedPlayers,

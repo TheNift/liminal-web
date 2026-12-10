@@ -3,8 +3,8 @@ local _, ns = ...
 local SettingsDrawer = ns:RegisterModule("SettingsDrawer")
 
 local DRAWER_WIDTH = 286
-local DRAWER_HEIGHT_INSTALLED = 546
-local DRAWER_HEIGHT_WITH_LINK = 590
+local DRAWER_HEIGHT_INSTALLED = 516
+local DRAWER_HEIGHT_WITH_LINK = 560
 local SHARED_SCROLLS_URL = "https://www.curseforge.com/wow/addons/libsharedscrollsnetwork"
 
 local KeybindCaptureState = {
@@ -204,7 +204,6 @@ function SettingsDrawer:RefreshControls()
 
     self.frame.MagesOnlyCheck:SetChecked(ns.Database:Get("magesOnly"))
     self.frame.HideOpposingCheck:SetChecked(ns.Database:Get("hideOpposingFactionInns"))
-    self.frame.ExcludeSelfCheck:SetChecked(ns.Database:Get("excludeSelf"))
     self.frame.ShowStatusCheck:SetChecked(ns.Database:Get("showStatusBadges"))
     self.frame.ShowMinimapCheck:SetChecked(ns.Database:Get("showMinimapButton"))
 
@@ -377,19 +376,11 @@ function SettingsDrawer:Build(parentFrame)
         end
     )
 
-    frame.ExcludeSelfCheck = CreateCheckbox(
-        content,
-        "Exclude Yourself",
-        "Filter your own character out of search results.",
-        -256,
-        "excludeSelf"
-    )
-
     frame.ShowStatusCheck = CreateCheckbox(
         content,
         "Show Scroll & Rest Status",
         "Display your Scroll of Liminal Passage count and resting indicator in the top bar.",
-        -286,
+        -256,
         "showStatusBadges",
         function()
             if ns.MainFrame then
@@ -402,7 +393,7 @@ function SettingsDrawer:Build(parentFrame)
         content,
         "Show Minimap Button",
         "Display the Liminal Web hearthstone button on the minimap edge.",
-        -316,
+        -286,
         "showMinimapButton",
         function()
             if ns.MinimapButton then
@@ -415,7 +406,7 @@ function SettingsDrawer:Build(parentFrame)
         content,
         "Host on Shared Scrolls Network",
         nil,
-        -346,
+        -316,
         "hostOnSharedNetwork",
         function(checked)
             if ns.SharedScrollsProvider then
@@ -451,7 +442,7 @@ function SettingsDrawer:Build(parentFrame)
     frame.HostSharedNetworkCheck = hostSharedCheck
 
     local mapModeHeading = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    mapModeHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -384)
+    mapModeHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -354)
     mapModeHeading:SetText("Default Map View")
 
     local mapModeLabels = {
@@ -508,11 +499,11 @@ function SettingsDrawer:Build(parentFrame)
     local sharedLibDivider = content:CreateTexture(nil, "ARTWORK")
     sharedLibDivider:SetColorTexture(0.45, 0.40, 0.30, 0.6)
     sharedLibDivider:SetHeight(1)
-    sharedLibDivider:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -476)
-    sharedLibDivider:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -476)
+    sharedLibDivider:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -446)
+    sharedLibDivider:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -446)
 
     local sharedLibStatusText = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    sharedLibStatusText:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -486)
+    sharedLibStatusText:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -456)
     sharedLibStatusText:SetPoint("RIGHT", content, "RIGHT", -14, 0)
     sharedLibStatusText:SetJustifyH("LEFT")
     frame.SharedLibStatusText = sharedLibStatusText

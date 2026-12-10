@@ -13,7 +13,6 @@ local DEFAULTS = {
     presetWhisper = "Hey! Any chance I could grab a quick party invite to Scroll of Liminal Passage to {inn}?",
     magesOnly = true,
     hideOpposingFactionInns = true,
-    excludeSelf = true,
     showStatusBadges = true,
     showMinimapButton = true,
     hostOnSharedNetwork = false,
@@ -54,6 +53,7 @@ function Database:Load()
     if type(LiminalWebDB) ~= "table" then
         LiminalWebDB = {}
     end
+    LiminalWebDB.excludeSelf = nil
     ApplyDefaults(LiminalWebDB, DEFAULTS)
     self.profile = LiminalWebDB
 end

@@ -12,8 +12,7 @@ WhoProvider.cache = {}
 
 local function GetCacheKey(zoneName, options)
     local classTag = options.magesOnly and "MAGE" or "ALL"
-    local selfTag = options.excludeSelf and "NOSELF" or "WITHSELF"
-    return (zoneName or "") .. "::" .. classTag .. "::" .. selfTag
+    return (zoneName or "") .. "::" .. classTag
 end
 
 local function RestoreBlizzardWhoFrames()
@@ -128,10 +127,9 @@ function WhoProvider:ParseWhoResults(options)
 
             if fullName and fullName ~= "" then
                 local isSelf = ns:NormalizePlayerName(fullName) == selfNormalized
-                local passesSelfFilter = (not options.excludeSelf) or (not isSelf)
                 local passesClassFilter = (not options.magesOnly) or (classFilename == "MAGE")
 
-                if passesSelfFilter and passesClassFilter then
+                if (not isSelf) and passesClassFilter then
                     local shortName = fullName:match("^([^%-]+)") or fullName
                     local socialGuid = ns.GroupActions:ResolveSocialGUID(fullName)
                     table.insert(results, {
