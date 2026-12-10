@@ -65,6 +65,9 @@ function MainFrame:UpdateStatusBadges()
     end
     if not ns.Database:Get("showStatusBadges") then
         self.frame.StatusText:Hide()
+        if ns.PartyTeleportButton then
+            ns.PartyTeleportButton:UpdateState()
+        end
         return
     end
 
@@ -79,6 +82,10 @@ function MainFrame:UpdateStatusBadges()
     local scrollColor = scrollCount > 0 and "|cffffffff" or "|cffcc6666"
     self.frame.StatusText:SetText(string.format("Scrolls: %s%d|r  |  %s", scrollColor, scrollCount, restingText))
     self.frame.StatusText:Show()
+
+    if ns.PartyTeleportButton then
+        ns.PartyTeleportButton:UpdateState()
+    end
 end
 
 function MainFrame:OnMapChanged(mapID)
@@ -222,6 +229,9 @@ function MainFrame:Build()
 
     ns.PlayerList:Build(frame)
     ns.SettingsDrawer:Build(frame)
+    if ns.PartyTeleportButton then
+        ns.PartyTeleportButton:Build(frame, titleContainer, statusText, settingsButton)
+    end
 
     table.insert(UISpecialFrames, "LiminalWebFrame")
     self:RestorePosition()

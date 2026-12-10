@@ -2,6 +2,14 @@
     <Frame name="LiminalWebHearthstonePinTemplate" mixin="LiminalWebHearthstonePinMixin" enableMouse="true" virtual="true">
         <Size x="22" y="22"/>
         <Layers>
+            <Layer level="BACKGROUND">
+                <Texture parentKey="Background" file="Interface\Minimap\UI-Minimap-Background" hidden="true">
+                    <Size x="20" y="20"/>
+                    <Anchors>
+                        <Anchor point="CENTER"/>
+                    </Anchors>
+                </Texture>
+            </Layer>
             <Layer level="ARTWORK">
                 <Texture parentKey="Icon">
                     <Size x="16" y="16"/>

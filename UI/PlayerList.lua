@@ -63,7 +63,10 @@ end
 
 local function FormatPlayerCount(count, isCapped)
     local maxResults = ns.constants.MAX_WHO_RESULTS
-    if count >= maxResults or (isCapped and count >= maxResults - 1) then
+    if count > maxResults then
+        return tostring(count)
+    end
+    if count == maxResults or (isCapped and count >= maxResults - 1) then
         return tostring(maxResults) .. "+"
     end
     return tostring(count)
@@ -137,7 +140,13 @@ function PlayerList:ShowRowTooltip(row)
     GameTooltip:SetText(FormatClassColoredName(entry))
     if entry.isResting then
         local subzone = entry.restingSubzone or ""
-        if subzone ~= "" and subzone ~= entry.area then
+        if entry.isSharedNetworkHost then
+            if subzone ~= "" and subzone ~= entry.area then
+                GameTooltip:AddLine("Resting (" .. subzone .. ", Auto-Invite)", 0.2, 1, 0.35)
+            else
+                GameTooltip:AddLine("Resting (Auto-Invite Host)", 0.2, 1, 0.35)
+            end
+        elseif subzone ~= "" and subzone ~= entry.area then
             GameTooltip:AddLine("Resting (" .. subzone .. ")", 0.2, 1, 0.35)
         else
             GameTooltip:AddLine("Resting", 0.2, 1, 0.35)
@@ -153,7 +162,11 @@ function PlayerList:ShowRowTooltip(row)
     if entry.area and entry.area ~= "" then
         GameTooltip:AddLine(entry.area, 0.75, 0.75, 0.75)
     end
-    GameTooltip:AddLine("Click for Whisper / Preset / Invite", 0.2, 1, 0.2)
+    if entry.isSharedNetworkHost then
+        GameTooltip:AddLine("Click for Auto-Invite / Whisper / Invite", 0.2, 1, 0.2)
+    else
+        GameTooltip:AddLine("Click for Whisper / Preset / Invite", 0.2, 1, 0.2)
+    end
     GameTooltip:Show()
 end
 
@@ -486,7 +499,8 @@ function PlayerList:RenderQuerySnapshot(snapshot)
         local waitSeconds = math.ceil(snapshot.cooldownRemaining or ns.DiscoveryManager:GetCooldownRemaining())
         if count > 0 then
             local countLabel = FormatPlayerCount(count, snapshot.isCapped)
-            self.frame.SubtitleText:SetText(string.format("%s %s in %s (cached)", countLabel, targetLabel, zoneName))
+            local sourceSuffix = snapshot.fromCache and " (cached)" or " (Shared Network)"
+            self.frame.SubtitleText:SetText(string.format("%s %s in %s%s", countLabel, targetLabel, zoneName, sourceSuffix))
             self.frame.StatusText:Hide()
         else
             self.frame.SubtitleText:SetText(zoneName)
@@ -494,9 +508,16 @@ function PlayerList:RenderQuerySnapshot(snapshot)
             self.frame.StatusText:Show()
         end
     elseif snapshot.state == QueryState.TIMED_OUT then
-        self.frame.SubtitleText:SetText(zoneName)
-        self.frame.StatusText:SetText("Search timed out. Click Refresh to try again.")
-        self.frame.StatusText:Show()
+        local count = snapshot.players and #snapshot.players or 0
+        if count > 0 then
+            local countLabel = FormatPlayerCount(count, false)
+            self.frame.SubtitleText:SetText(string.format("%s %s in %s (Shared Network)", countLabel, targetLabel, zoneName))
+            self.frame.StatusText:Hide()
+        else
+            self.frame.SubtitleText:SetText(zoneName)
+            self.frame.StatusText:SetText("Search timed out. Click Refresh to try again.")
+            self.frame.StatusText:Show()
+        end
     end
 
     self:UpdateRefreshButtonState()

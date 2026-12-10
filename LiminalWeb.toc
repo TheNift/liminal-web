@@ -6,6 +6,7 @@
 ## Version: @project-version@
 ## IconTexture: Interface\Icons\INV_Misc_Rune_01
 ## SavedVariables: LiminalWebDB
+## OptionalDeps: LibSharedScrollsNetwork-3.0
 ## Category-enUS: Interface Enhancements
 ## X-Curse-Project-ID: 1864557
 ## X-Wago-ID: ZKxO9y6k
@@ -20,6 +21,7 @@ Data\Inns.lua
 Discovery\QueryStateMachine.lua
 Discovery\WhoProvider.lua
 Discovery\RestingBeacon.lua
+Discovery\SharedScrollsProvider.lua
 Discovery\DiscoveryManager.lua
 Map\HearthstonePin.lua
 Map\HearthstonePin.xml
@@ -31,4 +33,5 @@ UI\PlayerActionMenu.lua
 UI\PlayerList.lua
 UI\SettingsDrawer.lua
 UI\MinimapButton.lua
+UI\PartyTeleportButton.lua
 UI\MainFrame.lua

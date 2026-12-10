@@ -18,6 +18,20 @@ local PROBE_TICK_SECONDS = 0.25
 local GUILD_BROADCAST_DEBOUNCE_SECONDS = 1.5
 local LOGIN_GUILD_SYNC_DELAY_SECONDS = 2.5
 
+local CAPITAL_CITY_MAP_IDS = {
+    [1453] = true,
+    [1454] = true,
+    [1455] = true,
+    [1456] = true,
+    [1457] = true,
+    [1458] = true,
+}
+
+local SLEEPING_BAG_AURA_IDS = {
+    [1331671] = true,
+    [429960] = true,
+}
+
 RestingBeacon.ProbeState = ProbeState
 RestingBeacon.probeState = ProbeState.IDLE
 RestingBeacon.enabled = false
@@ -71,6 +85,43 @@ local function GetSelfNormalizedName()
         return ""
     end
     return ns:NormalizePlayerName(playerName)
+end
+
+local function HasSleepingBagAura()
+    if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
+        for spellID in pairs(SLEEPING_BAG_AURA_IDS) do
+            if C_UnitAuras.GetPlayerAuraBySpellID(spellID) then
+                return true
+            end
+        end
+        return false
+    end
+    if UnitBuff then
+        for index = 1, 40 do
+            local name, _, _, _, _, _, _, _, _, spellID = UnitBuff("player", index)
+            if not name then
+                break
+            end
+            if spellID and SLEEPING_BAG_AURA_IDS[spellID] then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function IsValidInnOrCityResting()
+    if not IsResting or not IsResting() then
+        return false
+    end
+    local currentMapID = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    if currentMapID and CAPITAL_CITY_MAP_IDS[currentMapID] then
+        return true
+    end
+    if HasSleepingBagAura() then
+        return false
+    end
+    return true
 end
 
 local function IsMessagingLockedDown()
@@ -140,7 +191,7 @@ local function BuildQueryPayload()
 end
 
 local function BuildStatusPayload()
-    local isResting = IsResting() == true
+    local isResting = IsValidInnOrCityResting()
     local zoneName = SanitizeField(GetRealZoneText and GetRealZoneText() or "")
     local subzoneName = SanitizeField(GetSubZoneText and GetSubZoneText() or "")
     return string.format(
@@ -201,7 +252,7 @@ end
 
 function RestingBeacon:GetLocalStatus()
     return {
-        isResting = IsResting() == true,
+        isResting = IsValidInnOrCityResting(),
         zone = SanitizeField(GetRealZoneText and GetRealZoneText() or ""),
         subzone = SanitizeField(GetSubZoneText and GetSubZoneText() or ""),
         updatedAt = GetTime(),
@@ -294,22 +345,24 @@ function RestingBeacon:ProbePlayers(players, forceRefresh)
     local probeCooldown = ns.constants.RESTING_PROBE_COOLDOWN_SECONDS
 
     for _, entry in ipairs(players) do
-        local fullName = entry and entry.name
-        local normalized = ns:NormalizePlayerName(fullName)
-        if normalized ~= "" and normalized ~= selfNormalized and not self.queuedLookup[normalized] then
-            local lastProbe = self.lastProbedAt[normalized] or 0
-            local record = self:GetPeerStatus(fullName)
-            local hasFreshWhisperRecord = record ~= nil and record.source == "WHISPER" and (now - record.updatedAt) < probeCooldown
-            local hasFreshGuildRecord = record ~= nil and record.source == "GUILD" and (now - record.updatedAt) < probeCooldown
-            local probedRecently = (now - lastProbe) < probeCooldown
+        if not (entry and entry.isSharedNetworkHost) then
+            local fullName = entry and entry.name
+            local normalized = ns:NormalizePlayerName(fullName)
+            if normalized ~= "" and normalized ~= selfNormalized and not self.queuedLookup[normalized] then
+                local lastProbe = self.lastProbedAt[normalized] or 0
+                local record = self:GetPeerStatus(fullName)
+                local hasFreshWhisperRecord = record ~= nil and record.source == "WHISPER" and (now - record.updatedAt) < probeCooldown
+                local hasFreshGuildRecord = record ~= nil and record.source == "GUILD" and (now - record.updatedAt) < probeCooldown
+                local probedRecently = (now - lastProbe) < probeCooldown
 
-            local shouldProbe = forceRefresh or (not probedRecently and not hasFreshWhisperRecord and not hasFreshGuildRecord)
-            if shouldProbe then
-                self.queuedLookup[normalized] = true
-                table.insert(self.probeQueue, {
-                    name = fullName,
-                    normalized = normalized,
-                })
+                local shouldProbe = forceRefresh or (not probedRecently and not hasFreshWhisperRecord and not hasFreshGuildRecord)
+                if shouldProbe then
+                    self.queuedLookup[normalized] = true
+                    table.insert(self.probeQueue, {
+                        name = fullName,
+                        normalized = normalized,
+                    })
+                end
             end
         end
     end
@@ -391,7 +444,7 @@ function RestingBeacon:HandleIncomingQuery(distribution, sender, normalizedSende
             self.allowance = 0
         end
     elseif distribution == "GUILD" then
-        if not IsResting or not IsResting() then
+        if not IsValidInnOrCityResting() then
             return
         end
         if self.guildReplyTimer then
@@ -401,7 +454,7 @@ function RestingBeacon:HandleIncomingQuery(distribution, sender, normalizedSende
         local jitterDelay = 0.3 + math.random() * 1.5
         self.guildReplyTimer = C_Timer.NewTimer(jitterDelay, function()
             RestingBeacon.guildReplyTimer = nil
-            if IsResting and IsResting() then
+            if IsValidInnOrCityResting() then
                 RestingBeacon:BroadcastGuildStatus(true)
             end
         end)

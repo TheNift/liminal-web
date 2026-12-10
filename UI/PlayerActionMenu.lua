@@ -61,6 +61,12 @@ function PlayerActionMenu:Show(anchorFrame, playerEntry, innData)
 
         rootDescription:CreateTitle(titleText)
 
+        if playerEntry.isSharedNetworkHost and ns.SharedScrollsProvider and ns.SharedScrollsProvider:IsAvailable() then
+            rootDescription:CreateButton("Request Auto-Invite", function()
+                ns.SharedScrollsProvider:RequestAutoInvite(playerEntry)
+            end)
+        end
+
         rootDescription:CreateButton("Whisper", function()
             ns.ChatActions:OpenEmptyWhisper(playerEntry.name)
         end)

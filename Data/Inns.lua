@@ -7,12 +7,12 @@ local KAL = ns.constants.KALIMDOR_MAP_ID
 local ZEPHRAS = ns.constants.ZEPHRAS_ISLE_MAP_ID
 
 Inns.list = {
-    { id = "zephras_valanaar", name = "Valanaar", zoneName = "Zephras Isle", mapID = 2521, continentMapID = ZEPHRAS, x = 43.0, y = 43.2, faction = "Both" },
+    { id = "zephras_valanaar", name = "Valanaar", zoneName = "Zephras Isle", mapID = 2521, continentMapID = ZEPHRAS, x = 43.0, y = 43.2, faction = "Both", isCity = true },
     { id = "zephras_shendar", name = "Shen'dar Village", zoneName = "Zephras Isle", mapID = 2521, continentMapID = ZEPHRAS, x = 62.2, y = 72.6, faction = "Both" },
 
-    { id = "ek_ironforge", name = "Ironforge", zoneName = "Ironforge", mapID = 1455, continentMapID = EK, x = 18.1, y = 51.5, continentX = 48.5, continentY = 59.5, faction = "Alliance" },
-    { id = "ek_stormwind", name = "Stormwind City", zoneName = "Stormwind City", mapID = 1453, continentMapID = EK, x = 60.4, y = 75.3, continentX = 42.3, continentY = 72.6, faction = "Alliance" },
-    { id = "ek_undercity", name = "Undercity", zoneName = "Undercity", mapID = 1458, continentMapID = EK, x = 67.7, y = 37.9, continentX = 43.8, continentY = 33.4, faction = "Horde" },
+    { id = "ek_ironforge", name = "Ironforge", zoneName = "Ironforge", mapID = 1455, continentMapID = EK, parentZoneMapID = 1426, x = 18.1, y = 51.5, continentX = 48.5, continentY = 59.5, zoneX = 53.5, zoneY = 35.0, faction = "Alliance", isCity = true },
+    { id = "ek_stormwind", name = "Stormwind City", zoneName = "Stormwind City", mapID = 1453, continentMapID = EK, parentZoneMapID = 1429, x = 60.4, y = 75.3, continentX = 42.3, continentY = 72.6, zoneX = 32.0, zoneY = 50.0, faction = "Alliance", isCity = true },
+    { id = "ek_undercity", name = "Undercity", zoneName = "Undercity", mapID = 1458, continentMapID = EK, parentZoneMapID = 1420, x = 67.7, y = 37.9, continentX = 43.8, continentY = 33.4, zoneX = 61.5, zoneY = 67.5, faction = "Horde", isCity = true },
     { id = "ek_kharanos", name = "Kharanos", zoneName = "Dun Morogh", mapID = 1426, continentMapID = EK, x = 47.3, y = 52.4, faction = "Alliance" },
     { id = "ek_goldshire", name = "Goldshire", zoneName = "Elwynn Forest", mapID = 1429, continentMapID = EK, x = 43.6, y = 66.0, faction = "Alliance" },
     { id = "ek_brill", name = "Brill", zoneName = "Tirisfal Glades", mapID = 1420, continentMapID = EK, x = 61.7, y = 52.0, faction = "Horde" },
@@ -24,8 +24,8 @@ Inns.list = {
     { id = "ek_southshore", name = "Southshore", zoneName = "Hillsbrad Foothills", mapID = 1424, continentMapID = EK, x = 51.2, y = 58.9, faction = "Alliance" },
     { id = "ek_tarren_mill", name = "Tarren Mill", zoneName = "Hillsbrad Foothills", mapID = 1424, continentMapID = EK, x = 62.8, y = 19.0, faction = "Horde" },
     { id = "ek_menethil", name = "Menethil Harbor", zoneName = "Wetlands", mapID = 1437, continentMapID = EK, x = 10.7, y = 61.0, faction = "Alliance" },
-    { id = "ek_dalaran_west", name = "Dalaran", zoneName = "Alterac Mountains", mapID = 1416, continentMapID = EK, x = 11.7, y = 66.3, faction = "Both" },
-    { id = "ek_dalaran_east", name = "Dalaran (Enclave)", zoneName = "Alterac Mountains", mapID = 1416, continentMapID = EK, x = 18.1, y = 66.3, faction = "Alliance" },
+    { id = "ek_dalaran_west", name = "Dalaran", zoneName = "Alterac Mountains", mapID = 1416, continentMapID = EK, x = 11.7, y = 66.3, faction = "Both", isCity = true },
+    { id = "ek_dalaran_east", name = "Dalaran (Enclave)", zoneName = "Alterac Mountains", mapID = 1416, continentMapID = EK, x = 18.1, y = 66.3, faction = "Alliance", isCity = true },
     { id = "ek_hammerfall", name = "Hammerfall", zoneName = "Arathi Highlands", mapID = 1417, continentMapID = EK, x = 73.8, y = 32.5, faction = "Horde" },
     { id = "ek_booty_bay", name = "Booty Bay", zoneName = "Stranglethorn Vale", mapID = 1434, continentMapID = EK, x = 27.0, y = 77.3, faction = "Both" },
     { id = "ek_gromgol", name = "Grom'gol Base Camp", zoneName = "Stranglethorn Vale", mapID = 1434, continentMapID = EK, x = 31.5, y = 29.8, faction = "Horde" },
@@ -38,9 +38,9 @@ Inns.list = {
     { id = "ek_revantusk", name = "Revantusk Village", zoneName = "The Hinterlands", mapID = 1425, continentMapID = EK, x = 78.1, y = 81.4, faction = "Horde" },
     { id = "ek_lights_hope", name = "Light's Hope Chapel", zoneName = "Eastern Plaguelands", mapID = 1423, continentMapID = EK, x = 71.8, y = 48.5, faction = "Both" },
 
-    { id = "kal_darnassus", name = "Darnassus", zoneName = "Darnassus", mapID = 1457, continentMapID = KAL, x = 67.4, y = 15.7, continentX = 43.3, continentY = 16.5, faction = "Alliance" },
-    { id = "kal_orgrimmar", name = "Orgrimmar", zoneName = "Orgrimmar", mapID = 1454, continentMapID = KAL, x = 54.1, y = 68.4, continentX = 59.8, continentY = 42.1, faction = "Horde" },
-    { id = "kal_thunder_bluff", name = "Thunder Bluff", zoneName = "Thunder Bluff", mapID = 1456, continentMapID = KAL, x = 45.8, y = 64.7, continentX = 45.9, continentY = 56.4, faction = "Horde" },
+    { id = "kal_darnassus", name = "Darnassus", zoneName = "Darnassus", mapID = 1457, continentMapID = KAL, parentZoneMapID = 1438, x = 67.4, y = 15.7, continentX = 43.3, continentY = 16.5, zoneX = 33.5, zoneY = 56.0, faction = "Alliance", isCity = true },
+    { id = "kal_orgrimmar", name = "Orgrimmar", zoneName = "Orgrimmar", mapID = 1454, continentMapID = KAL, parentZoneMapID = 1411, x = 54.1, y = 68.4, continentX = 59.8, continentY = 42.1, zoneX = 46.0, zoneY = 12.0, faction = "Horde", isCity = true },
+    { id = "kal_thunder_bluff", name = "Thunder Bluff", zoneName = "Thunder Bluff", mapID = 1456, continentMapID = KAL, parentZoneMapID = 1412, x = 45.8, y = 64.7, continentX = 45.9, continentY = 56.4, zoneX = 37.5, zoneY = 30.0, faction = "Horde", isCity = true },
     { id = "kal_razor_hill", name = "Razor Hill", zoneName = "Durotar", mapID = 1411, continentMapID = KAL, x = 51.5, y = 41.6, faction = "Horde" },
     { id = "kal_bloodhoof", name = "Bloodhoof Village", zoneName = "Mulgore", mapID = 1412, continentMapID = KAL, x = 45.9, y = 64.2, faction = "Horde" },
     { id = "kal_dolanaar", name = "Dolanaar", zoneName = "Teldrassil", mapID = 1438, continentMapID = KAL, x = 55.6, y = 59.8, faction = "Alliance" },
@@ -109,6 +109,13 @@ local function ProjectToTargetMap(inn, targetMapID)
         end
     end
 
+    if targetMapID == inn.parentZoneMapID and inn.zoneX and inn.zoneY then
+        local fallbackX = inn.zoneX / 100
+        local fallbackY = inn.zoneY / 100
+        projectionCache[cacheKey] = { x = fallbackX, y = fallbackY }
+        return fallbackX, fallbackY
+    end
+
     if targetMapID == inn.continentMapID and inn.continentX and inn.continentY then
         local fallbackX = inn.continentX / 100
         local fallbackY = inn.continentY / 100
@@ -158,7 +165,9 @@ function Inns:GetInnsForMap(targetMapID, hideOpposing)
 
     for _, inn in ipairs(self.list) do
         if IsFactionVisible(inn.faction, hideOpposing) then
-            local belongsToMap = descendantMaps[inn.mapID] or inn.continentMapID == targetMapID
+            local belongsToMap = descendantMaps[inn.mapID]
+                or inn.continentMapID == targetMapID
+                or inn.parentZoneMapID == targetMapID
             if belongsToMap then
                 local normX, normY = ProjectToTargetMap(inn, targetMapID)
                 if normX and normY then

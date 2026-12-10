@@ -16,6 +16,7 @@ local DEFAULTS = {
     excludeSelf = true,
     showStatusBadges = true,
     showMinimapButton = true,
+    hostOnSharedNetwork = false,
     minimapAngle = 220,
     defaultMapMode = Database.DefaultMapMode.REMEMBER_LAST,
     lastMapID = ns.constants.WORLD_MAP_ID,

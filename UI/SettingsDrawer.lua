@@ -3,7 +3,9 @@ local _, ns = ...
 local SettingsDrawer = ns:RegisterModule("SettingsDrawer")
 
 local DRAWER_WIDTH = 286
-local DRAWER_HEIGHT = 516
+local DRAWER_HEIGHT_INSTALLED = 546
+local DRAWER_HEIGHT_WITH_LINK = 590
+local SHARED_SCROLLS_URL = "https://github.com/exeDavid/LibSharedScrollsNetwork"
 
 local KeybindCaptureState = {
     IDLE = "IDLE",
@@ -19,6 +21,15 @@ local MODIFIER_KEYS = {
     RALT = true,
     LMETA = true,
     RMETA = true,
+}
+
+local LISTING_REASON_LABELS = {
+    off = "Hosting is off.",
+    owncode = "Paused while another hosting mode is active.",
+    notresting = "Waiting until you are resting at an inn or capital city.",
+    finder = "Paused while listed in Group Finder.",
+    full = "Paused because your party is full or you are not party leader.",
+    unavailable = "Requires optional addon LibSharedScrollsNetwork-3.0.",
 }
 
 SettingsDrawer.frame = nil
@@ -142,6 +153,28 @@ function SettingsDrawer:UpdateCharCount(text)
     end
 end
 
+function SettingsDrawer:RefreshSharedLibraryStatus(sharedAvailable)
+    if not self.frame or not self.frame.SharedLibStatusText then
+        return
+    end
+    if sharedAvailable then
+        self.frame.SharedLibStatusText:SetText("|cff33ff59LibSharedScrollsNetwork-3.0 detected|r")
+        self.frame.SharedLibLinkBox:ClearFocus()
+        self.frame.SharedLibLinkBox:Hide()
+        self.frame.SharedLibCopyHint:Hide()
+        self.frame:SetHeight(DRAWER_HEIGHT_INSTALLED)
+    else
+        self.frame.SharedLibStatusText:SetText("|cffffcc66LibSharedScrollsNetwork-3.0 not installed|r")
+        if self.frame.SharedLibLinkBox:GetText() ~= SHARED_SCROLLS_URL then
+            self.frame.SharedLibLinkBox:SetText(SHARED_SCROLLS_URL)
+        end
+        self.frame.SharedLibLinkBox:SetCursorPosition(0)
+        self.frame.SharedLibLinkBox:Show()
+        self.frame.SharedLibCopyHint:Show()
+        self.frame:SetHeight(DRAWER_HEIGHT_WITH_LINK)
+    end
+end
+
 function SettingsDrawer:RefreshControls()
     if not self.frame then
         return
@@ -159,6 +192,17 @@ function SettingsDrawer:RefreshControls()
     self.frame.ShowStatusCheck:SetChecked(ns.Database:Get("showStatusBadges"))
     self.frame.ShowMinimapCheck:SetChecked(ns.Database:Get("showMinimapButton"))
 
+    local sharedAvailable = ns.SharedScrollsProvider ~= nil and ns.SharedScrollsProvider:IsAvailable()
+    self.frame.HostSharedNetworkCheck:SetChecked(ns.Database:Get("hostOnSharedNetwork"))
+    if sharedAvailable then
+        self.frame.HostSharedNetworkCheck:Enable()
+        self.frame.HostSharedNetworkCheck.LabelText:SetTextColor(1, 1, 1)
+    else
+        self.frame.HostSharedNetworkCheck:Disable()
+        self.frame.HostSharedNetworkCheck.LabelText:SetTextColor(0.5, 0.5, 0.5)
+    end
+    self:RefreshSharedLibraryStatus(sharedAvailable)
+
     if self.frame.DefaultMapDropdown and self.frame.DefaultMapDropdown.Update then
         self.frame.DefaultMapDropdown:Update()
     end
@@ -170,7 +214,7 @@ function SettingsDrawer:Build(parentFrame)
     end
 
     local frame = CreateFrame("Frame", "LiminalWebSettingsDrawer", parentFrame, "ButtonFrameTemplate")
-    frame:SetSize(DRAWER_WIDTH, DRAWER_HEIGHT)
+    frame:SetSize(DRAWER_WIDTH, DRAWER_HEIGHT_WITH_LINK)
     frame:SetPoint("TOPLEFT", parentFrame, "TOPRIGHT", 4, 0)
     frame:EnableMouse(true)
     frame:SetClampedToScreen(true)
@@ -351,8 +395,47 @@ function SettingsDrawer:Build(parentFrame)
         end
     )
 
+    local hostSharedCheck = CreateCheckbox(
+        content,
+        "Host on Shared Scrolls Network",
+        nil,
+        -346,
+        "hostOnSharedNetwork",
+        function(checked)
+            if ns.SharedScrollsProvider then
+                ns.SharedScrollsProvider:SetHostingEnabled(checked)
+            end
+        end
+    )
+    if hostSharedCheck.SetMotionScriptsWhileDisabled then
+        hostSharedCheck:SetMotionScriptsWhileDisabled(true)
+    end
+    hostSharedCheck:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Host on Shared Scrolls Network", 1, 0.82, 0)
+        GameTooltip:AddLine("Opt in to share your resting location and auto-invite Mages via LibSharedScrollsNetwork-3.0.", 0.9, 0.9, 0.9, true)
+        if ns.SharedScrollsProvider and ns.SharedScrollsProvider:IsAvailable() then
+            local isListed, reason = ns.SharedScrollsProvider:GetListingStatus()
+            if isListed then
+                GameTooltip:AddLine("Status: Listed and accepting auto-invite requests.", 0.2, 1, 0.35, true)
+            else
+                local statusLabel = LISTING_REASON_LABELS[reason] or "Not currently listed."
+                GameTooltip:AddLine("Status: " .. statusLabel, 0.85, 0.75, 0.45, true)
+            end
+        else
+            GameTooltip:AddLine("Requires optional dependency LibSharedScrollsNetwork-3.0.", 0.9, 0.5, 0.4, true)
+        end
+        GameTooltip:Show()
+    end)
+    hostSharedCheck:SetScript("OnLeave", function(self)
+        if GameTooltip:GetOwner() == self then
+            GameTooltip:Hide()
+        end
+    end)
+    frame.HostSharedNetworkCheck = hostSharedCheck
+
     local mapModeHeading = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    mapModeHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -356)
+    mapModeHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -384)
     mapModeHeading:SetText("Default Map View")
 
     local mapModeLabels = {
@@ -387,11 +470,14 @@ function SettingsDrawer:Build(parentFrame)
 
     local resetButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
     resetButton:SetSize(DRAWER_WIDTH - 42, 24)
-    resetButton:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", 14, 14)
+    resetButton:SetPoint("TOPLEFT", dropdown, "BOTTOMLEFT", 0, -12)
     resetButton:SetText("Reset Defaults")
     resetButton:SetScript("OnClick", function()
         ns.Database:ResetDefaults()
         SettingsDrawer:RefreshControls()
+        if ns.SharedScrollsProvider then
+            ns.SharedScrollsProvider:SyncHostingSetting()
+        end
         if ns.MinimapButton then
             ns.MinimapButton:RefreshVisibility()
         end
@@ -403,8 +489,71 @@ function SettingsDrawer:Build(parentFrame)
         end
     end)
 
+    local sharedLibDivider = content:CreateTexture(nil, "ARTWORK")
+    sharedLibDivider:SetColorTexture(0.45, 0.40, 0.30, 0.6)
+    sharedLibDivider:SetHeight(1)
+    sharedLibDivider:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -476)
+    sharedLibDivider:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -476)
+
+    local sharedLibStatusText = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sharedLibStatusText:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -486)
+    sharedLibStatusText:SetPoint("RIGHT", content, "RIGHT", -14, 0)
+    sharedLibStatusText:SetJustifyH("LEFT")
+    frame.SharedLibStatusText = sharedLibStatusText
+
+    local sharedLibLinkBox = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
+    sharedLibLinkBox:SetSize(DRAWER_WIDTH - 48, 22)
+    sharedLibLinkBox:SetPoint("TOPLEFT", sharedLibStatusText, "BOTTOMLEFT", 5, -6)
+    sharedLibLinkBox:SetAutoFocus(false)
+    sharedLibLinkBox:SetFontObject("GameFontHighlightSmall")
+    sharedLibLinkBox:SetText(SHARED_SCROLLS_URL)
+    sharedLibLinkBox:SetCursorPosition(0)
+    sharedLibLinkBox:SetScript("OnEditFocusGained", function(self)
+        self:HighlightText()
+    end)
+    sharedLibLinkBox:SetScript("OnMouseUp", function(self)
+        self:HighlightText()
+    end)
+    sharedLibLinkBox:SetScript("OnEditFocusLost", function(self)
+        self:HighlightText(0, 0)
+        self:SetCursorPosition(0)
+    end)
+    sharedLibLinkBox:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+    end)
+    sharedLibLinkBox:SetScript("OnTextChanged", function(self, userInput)
+        if userInput and self:GetText() ~= SHARED_SCROLLS_URL then
+            self:SetText(SHARED_SCROLLS_URL)
+            self:HighlightText()
+        end
+    end)
+    sharedLibLinkBox:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("LibSharedScrollsNetwork-3.0", 1, 0.82, 0)
+        GameTooltip:AddLine("Click to select, then press Ctrl+C (Cmd+C on Mac) to copy the GitHub link.", 0.9, 0.9, 0.9, true)
+        GameTooltip:AddLine("Install this optional library for cross-addon resting hosts and auto-invites.", 0.75, 0.75, 0.75, true)
+        GameTooltip:Show()
+    end)
+    sharedLibLinkBox:SetScript("OnLeave", function(self)
+        if GameTooltip:GetOwner() == self then
+            GameTooltip:Hide()
+        end
+    end)
+    frame.SharedLibLinkBox = sharedLibLinkBox
+
+    local sharedLibCopyHint = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sharedLibCopyHint:SetPoint("TOPLEFT", sharedLibLinkBox, "BOTTOMLEFT", -5, -4)
+    sharedLibCopyHint:SetWidth(DRAWER_WIDTH - 42)
+    sharedLibCopyHint:SetJustifyH("LEFT")
+    sharedLibCopyHint:SetTextColor(0.68, 0.68, 0.68)
+    sharedLibCopyHint:SetText("Click link and press Ctrl+C to copy")
+    frame.SharedLibCopyHint = sharedLibCopyHint
+
     frame:SetScript("OnHide", function()
         SettingsDrawer:SetKeybindCaptureState(KeybindCaptureState.IDLE)
+        if frame.SharedLibLinkBox then
+            frame.SharedLibLinkBox:ClearFocus()
+        end
     end)
 
     self.frame = frame
