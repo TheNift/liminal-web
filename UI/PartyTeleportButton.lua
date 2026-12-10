@@ -17,6 +17,8 @@ local SCROLL_ICON_FALLBACK = "Interface\\Icons\\INV_Scroll_02"
 local DIRECT_BUTTON_WIDTH = 84
 local PICKER_BUTTON_WIDTH = 94
 local BUTTON_HEIGHT = 19
+local BUTTON_GAP = 10
+local STATUS_TEXT_SETTINGS_GAP = 12
 local PICKER_WIDTH = 204
 local PICKER_HEADER_HEIGHT = 28
 local PICKER_ROW_HEIGHT = 22
@@ -230,7 +232,7 @@ function PartyTeleportButton:EnsureSecureAttributes()
 end
 
 function PartyTeleportButton:UpdateButtonAnchors()
-    if not self.directButton or not self.pickerTriggerButton then
+    if not self.directButton or not self.pickerTriggerButton or not self.settingsButton then
         return
     end
     if InCombatLockdown and InCombatLockdown() then
@@ -238,19 +240,20 @@ function PartyTeleportButton:UpdateButtonAnchors()
         return
     end
 
-    local anchorTarget = self.settingsButton
+    local offsetX = -BUTTON_GAP
     if self.statusText and self.statusText:IsShown() then
-        anchorTarget = self.statusText
-    end
-    if not anchorTarget then
-        return
+        local rawWidth = (self.statusText.GetStringWidth and self.statusText:GetStringWidth()) or self.statusText:GetWidth() or 0
+        local statusWidth = math.ceil(rawWidth)
+        if statusWidth > 0 then
+            offsetX = -(statusWidth + STATUS_TEXT_SETTINGS_GAP + BUTTON_GAP)
+        end
     end
 
     self.directButton:ClearAllPoints()
-    self.directButton:SetPoint("RIGHT", anchorTarget, "LEFT", -10, 0)
+    self.directButton:SetPoint("RIGHT", self.settingsButton, "LEFT", offsetX, 0)
 
     self.pickerTriggerButton:ClearAllPoints()
-    self.pickerTriggerButton:SetPoint("RIGHT", anchorTarget, "LEFT", -10, 0)
+    self.pickerTriggerButton:SetPoint("RIGHT", self.settingsButton, "LEFT", offsetX, 0)
 end
 
 function PartyTeleportButton:ClosePicker()
