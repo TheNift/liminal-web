@@ -370,6 +370,9 @@ function PlayerList:Build(parentFrame)
         PlayerList.pendingSnapshot = nil
         PlayerList.lastRenderedInnID = nil
         PlayerList.tooltipState = TooltipState.ENABLED
+        if ns.PlayerActionMenu then
+            ns.PlayerActionMenu:Close()
+        end
     end)
 
     self.frame = frame
@@ -553,6 +556,9 @@ function PlayerList:SyncWithWindowState(windowSnapshot, containerFrame)
         self.pendingSnapshot = nil
         self.lastRenderedInnID = nil
         self.frame:Hide()
+        if ns.PlayerActionMenu then
+            ns.PlayerActionMenu:Close()
+        end
     end
 end
 

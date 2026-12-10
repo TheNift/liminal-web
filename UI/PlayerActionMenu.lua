@@ -38,6 +38,28 @@ function PlayerActionMenu:IsOpen()
     return true
 end
 
+function PlayerActionMenu:Close()
+    if self.state == MenuState.CLOSED and not self.activeMenu then
+        return
+    end
+    local menu = self.activeMenu
+    self.activeMenu = nil
+    self.state = MenuState.CLOSED
+    if menu then
+        if menu.Close then
+            menu:Close()
+        elseif Menu and Menu.GetManager then
+            local manager = Menu.GetManager()
+            if manager and manager.CloseMenu then
+                manager:CloseMenu(menu)
+            elseif manager and manager.GetOpenMenu and manager:GetOpenMenu() == menu and manager.CloseMenus then
+                manager:CloseMenus()
+            end
+        end
+    end
+    self:NotifyClosed()
+end
+
 function PlayerActionMenu:Show(anchorFrame, playerEntry, innData)
     if not anchorFrame or not playerEntry then
         return

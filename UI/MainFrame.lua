@@ -59,6 +59,16 @@ local function ConfigureSettingsButtonTextures(button)
     end
 end
 
+local function HideOwnedTooltip(rootFrame)
+    if not rootFrame or not GameTooltip or not GameTooltip:IsShown() then
+        return
+    end
+    local owner = GameTooltip:GetOwner()
+    if owner and (owner == rootFrame or (owner.IsDescendantOf and owner:IsDescendantOf(rootFrame))) then
+        GameTooltip:Hide()
+    end
+end
+
 function MainFrame:UpdateStatusBadges()
     if not self.frame or not self.frame.StatusText then
         return
@@ -239,10 +249,19 @@ function MainFrame:Build()
 end
 
 function MainFrame:SyncWithWindowState(snapshot)
-    if not self.frame then
-        self:Build()
-    end
     local PanelState = ns.WindowStateMachine.PanelState
+    local isInCombatLockdown = InCombatLockdown and InCombatLockdown()
+    if snapshot.windowState == PanelState.OPEN then
+        if isInCombatLockdown then
+            return
+        end
+        if not self.frame then
+            self:Build()
+        end
+    elseif not self.frame then
+        return
+    end
+
     self.syncingVisibility = true
     if snapshot.windowState == PanelState.OPEN then
         if not self.frame:IsShown() then
@@ -260,7 +279,9 @@ function MainFrame:SyncWithWindowState(snapshot)
         end
         self:UpdateStatusBadges()
     else
-        if self.frame:IsShown() then
+        HideOwnedTooltip(self.frame)
+        if self.frame:IsShown() and not isInCombatLockdown then
+            self.frame:StopMovingOrSizing()
             self.frame:Hide()
         end
     end

@@ -109,6 +109,22 @@ function SettingsDrawer:SetKeybindCaptureState(nextState)
     end
 end
 
+function SettingsDrawer:ClearTransientState()
+    self:SetKeybindCaptureState(KeybindCaptureState.IDLE)
+    if not self.frame then
+        return
+    end
+    if self.frame.PresetEditBox then
+        self.frame.PresetEditBox:ClearFocus()
+    end
+    if self.frame.SharedLibLinkBox then
+        self.frame.SharedLibLinkBox:ClearFocus()
+    end
+    if self.frame.DefaultMapDropdown and self.frame.DefaultMapDropdown.CloseMenu then
+        self.frame.DefaultMapDropdown:CloseMenu()
+    end
+end
+
 function SettingsDrawer:RefreshKeybindLabel()
     if not self.frame or not self.frame.KeybindButton then
         return
@@ -550,10 +566,7 @@ function SettingsDrawer:Build(parentFrame)
     frame.SharedLibCopyHint = sharedLibCopyHint
 
     frame:SetScript("OnHide", function()
-        SettingsDrawer:SetKeybindCaptureState(KeybindCaptureState.IDLE)
-        if frame.SharedLibLinkBox then
-            frame.SharedLibLinkBox:ClearFocus()
-        end
+        SettingsDrawer:ClearTransientState()
     end)
 
     self.frame = frame
@@ -570,7 +583,7 @@ function SettingsDrawer:SyncWithWindowState(windowSnapshot)
         self:RefreshControls()
         self.frame:Show()
     else
-        self:SetKeybindCaptureState(KeybindCaptureState.IDLE)
+        self:ClearTransientState()
         self.frame:Hide()
     end
 end

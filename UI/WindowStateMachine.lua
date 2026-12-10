@@ -7,10 +7,17 @@ local PanelState = {
     OPEN = "OPEN",
 }
 
+local CombatState = {
+    OUT_OF_COMBAT = "OUT_OF_COMBAT",
+    IN_COMBAT = "IN_COMBAT",
+}
+
 WindowStateMachine.PanelState = PanelState
+WindowStateMachine.CombatState = CombatState
 WindowStateMachine.windowState = PanelState.CLOSED
 WindowStateMachine.settingsState = PanelState.CLOSED
 WindowStateMachine.playerListState = PanelState.CLOSED
+WindowStateMachine.combatState = CombatState.OUT_OF_COMBAT
 WindowStateMachine.selectedAnchor = nil
 WindowStateMachine.selectedInn = nil
 
@@ -20,11 +27,16 @@ function WindowStateMachine:Subscribe(callback)
     listeners[callback] = true
 end
 
+function WindowStateMachine:IsInCombat()
+    return self.combatState == CombatState.IN_COMBAT or (InCombatLockdown and InCombatLockdown()) or false
+end
+
 function WindowStateMachine:Notify()
     local snapshot = {
         windowState = self.windowState,
         settingsState = self.settingsState,
         playerListState = self.playerListState,
+        combatState = self.combatState,
         selectedAnchor = self.selectedAnchor,
         selectedInn = self.selectedInn,
     }
@@ -34,7 +46,7 @@ function WindowStateMachine:Notify()
 end
 
 function WindowStateMachine:OpenWindow()
-    if self.windowState == PanelState.OPEN then
+    if self.windowState == PanelState.OPEN or self:IsInCombat() then
         return
     end
     self.windowState = PanelState.OPEN
@@ -54,6 +66,9 @@ function WindowStateMachine:CloseWindow()
         ns.DiscoveryManager:CancelActiveQuery()
     end
     self:Notify()
+    if ns.PlayerActionMenu then
+        ns.PlayerActionMenu:Close()
+    end
 end
 
 function WindowStateMachine:ToggleWindow()
@@ -105,4 +120,41 @@ function WindowStateMachine:ClosePlayerList()
         ns.DiscoveryManager:CancelActiveQuery()
     end
     self:Notify()
+    if ns.PlayerActionMenu then
+        ns.PlayerActionMenu:Close()
+    end
+end
+
+function WindowStateMachine:HandleCombatEntered()
+    self.combatState = CombatState.IN_COMBAT
+    if self.windowState == PanelState.OPEN then
+        self:CloseWindow()
+        return
+    end
+    if ns.PlayerActionMenu then
+        ns.PlayerActionMenu:Close()
+    end
+    if ns.PartyTeleportButton then
+        ns.PartyTeleportButton:ClosePicker()
+    end
+end
+
+function WindowStateMachine:HandleCombatLeft()
+    self.combatState = CombatState.OUT_OF_COMBAT
+end
+
+function WindowStateMachine:OnInitialize()
+    if (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")) then
+        self.combatState = CombatState.IN_COMBAT
+    else
+        self.combatState = CombatState.OUT_OF_COMBAT
+    end
+
+    ns.Events:RegisterEvent("PLAYER_REGEN_DISABLED", function()
+        WindowStateMachine:HandleCombatEntered()
+    end)
+
+    ns.Events:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+        WindowStateMachine:HandleCombatLeft()
+    end)
 end
