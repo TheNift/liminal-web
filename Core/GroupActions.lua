@@ -153,7 +153,7 @@ function GroupActions:InviteOrRequest(playerEntry)
     end
 end
 
-function GroupActions:HandleSystemMessageFilter(_, _, rawMessage)
+function GroupActions.HandleSystemMessageFilter(_, _, rawMessage)
     if GroupActions.state ~= InviteState.INVITE_PENDING then
         return false
     end

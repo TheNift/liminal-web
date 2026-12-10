@@ -21,6 +21,7 @@ local VALID_TRANSITIONS = {
     [QueryState.QUERYING] = {
         [QueryState.IDLE] = true,
         [QueryState.READY] = true,
+        [QueryState.THROTTLED] = true,
         [QueryState.TIMED_OUT] = true,
         [QueryState.QUERYING] = true,
     },

@@ -15,7 +15,6 @@ local FACTION_RING_COLORS = {
 function LiminalWebHearthstonePinMixin:OnLoad()
     self:UseFrameLevelType("PIN_FRAME_LEVEL_AREA_POI")
     self:SetScalingLimits(1, 0.85, 1.35)
-    self:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     self:SetSize(22, 22)
 
     if self.Icon then
@@ -35,6 +34,7 @@ function LiminalWebHearthstonePinMixin:OnAcquired(innData, normalizedX, normaliz
 end
 
 function LiminalWebHearthstonePinMixin:OnReleased()
+    MapCanvasPinMixin.OnReleased(self)
     self.innData = nil
     if GameTooltip:GetOwner() == self then
         GameTooltip:Hide()
@@ -70,15 +70,7 @@ function LiminalWebHearthstonePinMixin:OnMouseLeave()
     end
 end
 
-function LiminalWebHearthstonePinMixin:OnPinClick(button)
-    if button == "RightButton" then
-        local mapCanvas = self:GetMap()
-        if mapCanvas and mapCanvas.NavigateUp then
-            mapCanvas:NavigateUp()
-        end
-        return
-    end
-
+function LiminalWebHearthstonePinMixin:OnMouseClickAction(button)
     if button == "LeftButton" and self.innData then
         ns.WindowStateMachine:OpenPlayerList(self, self.innData)
         ns.DiscoveryManager:QueryInn(self.innData, false)

@@ -75,6 +75,9 @@ local function CreateCheckbox(parent, label, tooltipText, yOffset, dbKey, onChan
 end
 
 function SettingsDrawer:SetKeybindCaptureState(nextState)
+    if nextState == KeybindCaptureState.CAPTURING and InCombatLockdown() then
+        nextState = KeybindCaptureState.IDLE
+    end
     self.captureState = nextState
     if not self.frame or not self.frame.KeybindButton then
         return
@@ -83,9 +86,14 @@ function SettingsDrawer:SetKeybindCaptureState(nextState)
     if nextState == KeybindCaptureState.CAPTURING then
         button:SetText("Press a key... (Esc cancels)")
         button:EnableKeyboard(true)
-        button:SetPropagateKeyboardInput(false)
+        if not InCombatLockdown() then
+            button:SetPropagateKeyboardInput(false)
+        end
     else
         button:EnableKeyboard(false)
+        if not InCombatLockdown() then
+            button:SetPropagateKeyboardInput(true)
+        end
         self:RefreshKeybindLabel()
     end
 end
