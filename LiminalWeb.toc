@@ -2,7 +2,7 @@
 ## AllowLoadGameType: camelot
 ## Title: Liminal Web
 ## Notes: Clean map interface for finding online Mages at inns and cities for Scroll of Liminal Passage.
-## Author: Liminal Web Contributors
+## Author: Nift
 ## Version: @project-version@
 ## IconTexture: Interface\Icons\INV_Misc_Rune_01
 ## Dependencies: Blizzard_MapCanvas
