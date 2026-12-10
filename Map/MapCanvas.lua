@@ -8,6 +8,14 @@ LiminalWebMapCanvasMixin = CreateFromMixins(MapCanvasMixin)
 
 function LiminalWebMapCanvasMixin:OnLoad()
     MapCanvasMixin.OnLoad(self)
+
+    local levelsManager = self:GetPinFrameLevelsManager()
+    if levelsManager then
+        levelsManager:AddFrameLevel("PIN_FRAME_LEVEL_MAP_EXPLORATION")
+        levelsManager:AddFrameLevel("PIN_FRAME_LEVEL_MAP_HIGHLIGHT")
+        levelsManager:AddFrameLevel("PIN_FRAME_LEVEL_AREA_POI")
+    end
+
     self:SetShouldZoomInOnClick(false)
     self:SetShouldPanOnClick(false)
     self:SetShouldNavigateOnClick(true)

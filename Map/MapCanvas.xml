@@ -7,6 +7,12 @@
                     <Anchor point="BOTTOMRIGHT"/>
                 </Anchors>
             </ScrollFrame>
+            <Frame parentKey="BorderFrame">
+                <Anchors>
+                    <Anchor point="TOPLEFT"/>
+                    <Anchor point="BOTTOMRIGHT"/>
+                </Anchors>
+            </Frame>
         </Frames>
     </Frame>
 </Ui>
