@@ -8,12 +8,34 @@ local TooltipState = {
     SUPPRESSED_BY_MENU = "SUPPRESSED_BY_MENU",
 }
 
+local RowKind = {
+    HEADER = "HEADER",
+    PLAYER = "PLAYER",
+}
+
+local SectionKind = {
+    RESTING = "RESTING",
+    CITY = "CITY",
+    AREA = "AREA",
+}
+
+local SECTION_HEADER_COLORS = {
+    [SectionKind.RESTING] = { 0.2, 1, 0.35 },
+    [SectionKind.CITY] = { 1, 0.82, 0 },
+    [SectionKind.AREA] = { 0.82, 0.78, 0.65 },
+}
+
 local POPUP_WIDTH = 248
 local POPUP_HEIGHT = 276
 local ROW_HEIGHT = 22
+local HEADER_ROW_HEIGHT = 18
+local HEADER_ROW_HEIGHT_SPACED = 22
+local ROW_HIGHLIGHT_ALPHA = 0.55
 local MARGIN = 8
 
 PlayerList.TooltipState = TooltipState
+PlayerList.RowKind = RowKind
+PlayerList.SectionKind = SectionKind
 PlayerList.tooltipState = TooltipState.ENABLED
 PlayerList.frame = nil
 PlayerList.mouseEventFrame = nil
@@ -70,6 +92,124 @@ local function FormatPlayerCount(count, isCapped)
         return tostring(maxResults) .. "+"
     end
     return tostring(count)
+end
+
+local function TrimString(value)
+    if type(value) ~= "string" then
+        return ""
+    end
+    return value:gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+local function ResolveAreaPriority(areaKey, areaLabel, innData)
+    local selectedInnNameKey = innData and type(innData.name) == "string" and innData.name:lower() or ""
+    local selectedZoneKey = innData and type(innData.zoneName) == "string" and innData.zoneName:lower() or ""
+
+    if selectedInnNameKey ~= "" and areaKey == selectedInnNameKey then
+        return 1
+    end
+    if selectedZoneKey ~= "" and areaKey == selectedZoneKey then
+        return 2
+    end
+    if ns.Inns and ns.Inns:IsCityArea(areaLabel) then
+        return 3
+    end
+    return 4
+end
+
+local function IsCitySection(areaKey, areaLabel, innData)
+    if ns.Inns and ns.Inns:IsCityArea(areaLabel) then
+        return true
+    end
+    if innData and innData.isCity and type(innData.name) == "string" and areaKey == innData.name:lower() then
+        return true
+    end
+    return false
+end
+
+local function SortAreaGroups(left, right)
+    if left.priority ~= right.priority then
+        return left.priority < right.priority
+    end
+    return left.key < right.key
+end
+
+local function BuildSectionedEntries(players, innData)
+    local entries = {}
+    if not players or #players == 0 then
+        return entries
+    end
+
+    local restingPlayers = {}
+    local areaGroups = {}
+    local areaGroupsByKey = {}
+    local fallbackArea = (innData and TrimString(innData.zoneName)) or ""
+    if fallbackArea == "" then
+        fallbackArea = "Other"
+    end
+
+    for _, playerEntry in ipairs(players) do
+        if playerEntry.isResting then
+            table.insert(restingPlayers, playerEntry)
+        else
+            local areaLabel = TrimString(playerEntry.area)
+            if areaLabel == "" then
+                areaLabel = fallbackArea
+            end
+            local areaKey = areaLabel:lower()
+            local group = areaGroupsByKey[areaKey]
+            if not group then
+                group = {
+                    key = areaKey,
+                    label = areaLabel,
+                    priority = ResolveAreaPriority(areaKey, areaLabel, innData),
+                    sectionKind = IsCitySection(areaKey, areaLabel, innData) and SectionKind.CITY or SectionKind.AREA,
+                    players = {},
+                }
+                areaGroupsByKey[areaKey] = group
+                table.insert(areaGroups, group)
+            end
+            table.insert(group.players, playerEntry)
+        end
+    end
+
+    table.sort(areaGroups, SortAreaGroups)
+
+    local isFirstSection = true
+
+    if #restingPlayers > 0 then
+        table.insert(entries, {
+            rowKind = RowKind.HEADER,
+            sectionKind = SectionKind.RESTING,
+            label = "Resting",
+            isFirstSection = isFirstSection,
+        })
+        isFirstSection = false
+        for _, playerEntry in ipairs(restingPlayers) do
+            table.insert(entries, {
+                rowKind = RowKind.PLAYER,
+                playerEntry = playerEntry,
+            })
+        end
+    end
+
+    for _, group in ipairs(areaGroups) do
+        table.insert(entries, {
+            rowKind = RowKind.HEADER,
+            sectionKind = group.sectionKind,
+            label = group.label,
+            isFirstSection = isFirstSection,
+        })
+        isFirstSection = false
+        for _, playerEntry in ipairs(group.players) do
+            table.insert(entries, {
+                rowKind = RowKind.PLAYER,
+                playerEntry = playerEntry,
+            })
+        end
+    end
+
+    return entries
 end
 
 function PlayerList:SetTooltipState(nextState)
@@ -194,7 +334,8 @@ function PlayerList:CreateRowFrame(button)
     highlight:SetAllPoints()
     highlight:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
     highlight:SetBlendMode("ADD")
-    highlight:SetAlpha(0.55)
+    highlight:SetAlpha(ROW_HIGHLIGHT_ALPHA)
+    button.HighlightTexture = highlight
 
     local levelText = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     levelText:SetPoint("RIGHT", button, "RIGHT", -6, 0)
@@ -208,11 +349,25 @@ function PlayerList:CreateRowFrame(button)
     nameText:SetWordWrap(false)
     button.NameText = nameText
 
-    button:SetScript("OnMouseDown", function()
+    local headerText = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    headerText:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 4, 2)
+    headerText:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -4, 2)
+    headerText:SetJustifyH("LEFT")
+    headerText:SetWordWrap(false)
+    headerText:Hide()
+    button.HeaderText = headerText
+
+    button:SetScript("OnMouseDown", function(row)
+        if not row.playerEntry then
+            return
+        end
         PlayerList:SetTooltipState(TooltipState.SUPPRESSED_BY_CLICK)
     end)
 
-    button:SetScript("OnMouseUp", function()
+    button:SetScript("OnMouseUp", function(row)
+        if not row.playerEntry then
+            return
+        end
         PlayerList:ScheduleTooltipStateEvaluation()
     end)
 
@@ -230,6 +385,9 @@ function PlayerList:CreateRowFrame(button)
     end)
 
     button:SetScript("OnEnter", function(row)
+        if not row.playerEntry then
+            return
+        end
         PlayerList.hoveredRow = row
         PlayerList:ShowRowTooltip(row)
     end)
@@ -242,6 +400,59 @@ function PlayerList:CreateRowFrame(button)
             GameTooltip:Hide()
         end
     end)
+end
+
+function PlayerList:InitializeRowFrame(button, elementData)
+    self:CreateRowFrame(button)
+
+    if elementData and elementData.rowKind == RowKind.HEADER then
+        if self.hoveredRow == button then
+            self.hoveredRow = nil
+        end
+        if GameTooltip and GameTooltip:GetOwner() == button then
+            GameTooltip:Hide()
+        end
+        button.playerEntry = nil
+        button:EnableMouse(false)
+        button.NameText:Hide()
+        button.LevelText:Hide()
+        if button.HighlightTexture then
+            button.HighlightTexture:SetAlpha(0)
+        end
+
+        local color = SECTION_HEADER_COLORS[elementData.sectionKind] or SECTION_HEADER_COLORS[SectionKind.AREA]
+        button.HeaderText:SetText(elementData.label or "")
+        button.HeaderText:SetTextColor(color[1], color[2], color[3])
+        button.HeaderText:Show()
+        return
+    end
+
+    local playerEntry = elementData and elementData.playerEntry or nil
+    button.playerEntry = playerEntry
+    button:EnableMouse(playerEntry ~= nil)
+    button.HeaderText:Hide()
+    if button.HighlightTexture then
+        button.HighlightTexture:SetAlpha(ROW_HIGHLIGHT_ALPHA)
+    end
+    button.NameText:Show()
+    button.LevelText:Show()
+
+    if not playerEntry then
+        button.NameText:SetText("")
+        button.LevelText:SetText("")
+        return
+    end
+
+    button.NameText:SetText(FormatClassColoredName(playerEntry))
+    if playerEntry.isResting then
+        button.LevelText:SetText("Resting")
+        button.LevelText:SetTextColor(0.2, 1, 0.35)
+    elseif playerEntry.level and playerEntry.level > 0 then
+        button.LevelText:SetText("Lv " .. tostring(playerEntry.level))
+        button.LevelText:SetTextColor(1, 0.82, 0)
+    else
+        button.LevelText:SetText("")
+    end
 end
 
 function PlayerList:Build(parentFrame)
@@ -313,20 +524,17 @@ function PlayerList:Build(parentFrame)
     scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 2)
 
     local scrollView = CreateScrollBoxListLinearView(2, 2, 2, 2, 2)
-    scrollView:SetElementExtent(ROW_HEIGHT)
-    scrollView:SetElementInitializer("Button", function(button, elementData)
-        PlayerList:CreateRowFrame(button)
-        button.playerEntry = elementData
-        button.NameText:SetText(FormatClassColoredName(elementData))
-        if elementData.isResting then
-            button.LevelText:SetText("Resting")
-            button.LevelText:SetTextColor(0.2, 1, 0.35)
-        elseif elementData.level and elementData.level > 0 then
-            button.LevelText:SetText("Lv " .. tostring(elementData.level))
-            button.LevelText:SetTextColor(1, 0.82, 0)
-        else
-            button.LevelText:SetText("")
+    scrollView:SetElementExtentCalculator(function(_, elementData)
+        if elementData and elementData.rowKind == RowKind.HEADER then
+            if elementData.isFirstSection then
+                return HEADER_ROW_HEIGHT
+            end
+            return HEADER_ROW_HEIGHT_SPACED
         end
+        return ROW_HEIGHT
+    end)
+    scrollView:SetElementInitializer("Button", function(button, elementData)
+        PlayerList:InitializeRowFrame(button, elementData)
     end)
     scrollView:SetElementResetter(function(button)
         if PlayerList.hoveredRow == button then
@@ -336,6 +544,19 @@ function PlayerList:Build(parentFrame)
             GameTooltip:Hide()
         end
         button.playerEntry = nil
+        button:EnableMouse(false)
+        if button.HighlightTexture then
+            button.HighlightTexture:SetAlpha(0)
+        end
+        if button.HeaderText then
+            button.HeaderText:Hide()
+        end
+        if button.NameText then
+            button.NameText:Hide()
+        end
+        if button.LevelText then
+            button.LevelText:Hide()
+        end
     end)
 
     ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, scrollView)
@@ -476,8 +697,9 @@ function PlayerList:RenderQuerySnapshot(snapshot)
     local QueryState = ns.QueryStateMachine.QueryState
 
     local dataProvider = CreateDataProvider()
-    if snapshot.players and #snapshot.players > 0 then
-        dataProvider:InsertTable(snapshot.players)
+    local sectionedEntries = BuildSectionedEntries(snapshot.players, innData)
+    if #sectionedEntries > 0 then
+        dataProvider:InsertTable(sectionedEntries)
     end
     local retainScroll = sameInn and ((ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition) or true) or false
     self.scrollView:SetDataProvider(dataProvider, retainScroll)

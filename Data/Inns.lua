@@ -69,6 +69,27 @@ Inns.list = {
 }
 
 local projectionCache = {}
+local cityAreaLookup = nil
+
+local function GetCityAreaLookup()
+    if cityAreaLookup then
+        return cityAreaLookup
+    end
+    cityAreaLookup = {}
+    for _, inn in ipairs(Inns.list) do
+        if inn.isCity and type(inn.name) == "string" and inn.name ~= "" then
+            cityAreaLookup[inn.name:lower()] = true
+        end
+    end
+    return cityAreaLookup
+end
+
+function Inns:IsCityArea(areaName)
+    if type(areaName) ~= "string" or areaName == "" then
+        return false
+    end
+    return GetCityAreaLookup()[areaName:lower()] == true
+end
 
 local function IsFactionVisible(innFaction, hideOpposing)
     if not hideOpposing or innFaction == "Both" then
