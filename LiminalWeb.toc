@@ -9,6 +9,7 @@
 ## OptionalDeps: Blizzard_SharedMapDataProviders
 ## SavedVariables: LiminalWebDB
 ## Category-enUS: Interface Enhancements
+## X-Curse-Project-ID: 1864557
 
 Core\Namespace.lua
 Core\SecretGuards.lua
