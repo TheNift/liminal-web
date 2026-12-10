@@ -5,7 +5,7 @@ local SettingsDrawer = ns:RegisterModule("SettingsDrawer")
 local DRAWER_WIDTH = 286
 local DRAWER_HEIGHT_INSTALLED = 546
 local DRAWER_HEIGHT_WITH_LINK = 590
-local SHARED_SCROLLS_URL = "https://github.com/exeDavid/LibSharedScrollsNetwork"
+local SHARED_SCROLLS_URL = "https://www.curseforge.com/wow/addons/libsharedscrollsnetwork"
 
 local KeybindCaptureState = {
     IDLE = "IDLE",
@@ -530,7 +530,7 @@ function SettingsDrawer:Build(parentFrame)
     sharedLibLinkBox:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("LibSharedScrollsNetwork-3.0", 1, 0.82, 0)
-        GameTooltip:AddLine("Click to select, then press Ctrl+C (Cmd+C on Mac) to copy the GitHub link.", 0.9, 0.9, 0.9, true)
+        GameTooltip:AddLine("Click to select, then press Ctrl+C (Cmd+C on Mac) to copy the CurseForge link.", 0.9, 0.9, 0.9, true)
         GameTooltip:AddLine("Install this optional library for cross-addon resting hosts and auto-invites.", 0.75, 0.75, 0.75, true)
         GameTooltip:Show()
     end)
