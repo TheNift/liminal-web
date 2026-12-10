@@ -3,7 +3,7 @@ local _, ns = ...
 local SettingsDrawer = ns:RegisterModule("SettingsDrawer")
 
 local DRAWER_WIDTH = 286
-local DRAWER_HEIGHT = 486
+local DRAWER_HEIGHT = 516
 
 local KeybindCaptureState = {
     IDLE = "IDLE",
@@ -157,6 +157,7 @@ function SettingsDrawer:RefreshControls()
     self.frame.HideOpposingCheck:SetChecked(ns.Database:Get("hideOpposingFactionInns"))
     self.frame.ExcludeSelfCheck:SetChecked(ns.Database:Get("excludeSelf"))
     self.frame.ShowStatusCheck:SetChecked(ns.Database:Get("showStatusBadges"))
+    self.frame.ShowMinimapCheck:SetChecked(ns.Database:Get("showMinimapButton"))
 
     if self.frame.DefaultMapDropdown and self.frame.DefaultMapDropdown.Update then
         self.frame.DefaultMapDropdown:Update()
@@ -337,8 +338,21 @@ function SettingsDrawer:Build(parentFrame)
         end
     )
 
+    frame.ShowMinimapCheck = CreateCheckbox(
+        content,
+        "Show Minimap Button",
+        "Display the Liminal Web hearthstone button on the minimap edge.",
+        -316,
+        "showMinimapButton",
+        function()
+            if ns.MinimapButton then
+                ns.MinimapButton:RefreshVisibility()
+            end
+        end
+    )
+
     local mapModeHeading = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    mapModeHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -326)
+    mapModeHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -356)
     mapModeHeading:SetText("Default Map View")
 
     local mapModeLabels = {
@@ -378,6 +392,9 @@ function SettingsDrawer:Build(parentFrame)
     resetButton:SetScript("OnClick", function()
         ns.Database:ResetDefaults()
         SettingsDrawer:RefreshControls()
+        if ns.MinimapButton then
+            ns.MinimapButton:RefreshVisibility()
+        end
         if ns.MainFrame then
             if ns.MainFrame.mapCanvas then
                 ns.MainFrame.mapCanvas:RefreshHearthstonePins()

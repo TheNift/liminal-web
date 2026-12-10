@@ -6,7 +6,8 @@ WhoProvider.id = "who"
 WhoProvider.lastWhoTimestamp = 0
 WhoProvider.activeQuery = nil
 WhoProvider.timeoutTimer = nil
-WhoProvider.friendsFrameSuppressed = false
+WhoProvider.suppressedFrames = {}
+WhoProvider.hookedRestoreFrames = {}
 WhoProvider.cache = {}
 
 local function GetCacheKey(zoneName, options)
@@ -15,18 +16,45 @@ local function GetCacheKey(zoneName, options)
     return (zoneName or "") .. "::" .. classTag .. "::" .. selfTag
 end
 
-local function RestoreFriendsFrameWhoEvent()
-    if WhoProvider.friendsFrameSuppressed and FriendsFrame then
-        FriendsFrame:RegisterEvent("WHO_LIST_UPDATE")
-        WhoProvider.friendsFrameSuppressed = false
+local function RestoreBlizzardWhoFrames()
+    for targetFrame in pairs(WhoProvider.suppressedFrames) do
+        targetFrame:RegisterEvent("WHO_LIST_UPDATE")
+        WhoProvider.suppressedFrames[targetFrame] = nil
     end
 end
 
-local function SuppressFriendsFrameWhoEvent()
-    if FriendsFrame and not FriendsFrame:IsShown() then
-        FriendsFrame:UnregisterEvent("WHO_LIST_UPDATE")
-        WhoProvider.friendsFrameSuppressed = true
+local function EnsureRestoreHook(targetFrame)
+    if not targetFrame or WhoProvider.hookedRestoreFrames[targetFrame] then
+        return
     end
+    WhoProvider.hookedRestoreFrames[targetFrame] = true
+    targetFrame:HookScript("OnShow", function()
+        RestoreBlizzardWhoFrames()
+    end)
+end
+
+local function SuppressWhoFrameIfHidden(eventFrame, visibilityFrame)
+    if not eventFrame then
+        return
+    end
+    EnsureRestoreHook(eventFrame)
+    if visibilityFrame and visibilityFrame ~= eventFrame then
+        EnsureRestoreHook(visibilityFrame)
+    end
+    local hostFrame = visibilityFrame or eventFrame
+    if hostFrame:IsShown() then
+        return
+    end
+    if eventFrame:IsEventRegistered("WHO_LIST_UPDATE") then
+        eventFrame:UnregisterEvent("WHO_LIST_UPDATE")
+        WhoProvider.suppressedFrames[eventFrame] = true
+    end
+end
+
+local function SuppressBlizzardWhoFrames()
+    SuppressWhoFrameIfHidden(_G.FriendsFrame, _G.FriendsFrame)
+    SuppressWhoFrameIfHidden(_G.WhoFrame, _G.FriendsFrame)
+    SuppressWhoFrameIfHidden(_G.LFGWhoListFrame, _G.LFGParentFrame or _G.LFGWhoListFrame)
 end
 
 local function CancelTimeoutTimer()
@@ -60,7 +88,7 @@ function WhoProvider:GetCooldownRemaining()
     return remaining
 end
 
-function WhoProvider:GetCachedResults(innData, options)
+function WhoProvider:GetCachedEntry(innData, options)
     if not innData or not innData.zoneName then
         return nil
     end
@@ -73,7 +101,7 @@ function WhoProvider:GetCachedResults(innData, options)
         self.cache[cacheKey] = nil
         return nil
     end
-    return entry.players
+    return entry
 end
 
 function WhoProvider:CancelActiveQuery()
@@ -83,7 +111,10 @@ end
 
 function WhoProvider:ParseWhoResults(options)
     local results = {}
-    local numReturned = C_FriendList.GetNumWhoResults() or 0
+    local numReturned, totalCount = C_FriendList.GetNumWhoResults()
+    numReturned = numReturned or 0
+    totalCount = totalCount or numReturned
+    local isCapped = numReturned >= ns.constants.MAX_WHO_RESULTS or totalCount > ns.constants.MAX_WHO_RESULTS
     local selfNormalized = ns:NormalizePlayerName(UnitName("player") or "")
 
     for index = 1, numReturned do
@@ -120,7 +151,7 @@ function WhoProvider:ParseWhoResults(options)
     end
 
     table.sort(results, SortPlayers)
-    return results
+    return results, isCapped
 end
 
 function WhoProvider:Query(innData, options, callbacks)
@@ -128,16 +159,16 @@ function WhoProvider:Query(innData, options, callbacks)
         return false
     end
 
-    local cached = (not options.forceRefresh) and self:GetCachedResults(innData, options) or nil
-    if cached then
-        callbacks.onSuccess(cached, true)
+    local cachedEntry = (not options.forceRefresh) and self:GetCachedEntry(innData, options) or nil
+    if cachedEntry then
+        callbacks.onSuccess(cachedEntry.players, true, cachedEntry.isCapped)
         return true
     end
 
     local remaining = self:GetCooldownRemaining()
     if remaining > 0 then
-        local staleCached = self:GetCachedResults(innData, options)
-        callbacks.onThrottled(remaining, staleCached or {})
+        local staleEntry = self:GetCachedEntry(innData, options)
+        callbacks.onThrottled(remaining, staleEntry and staleEntry.players or {}, staleEntry and staleEntry.isCapped or false)
         return false
     end
 
@@ -148,7 +179,7 @@ function WhoProvider:Query(innData, options, callbacks)
         callbacks = callbacks,
     }
 
-    SuppressFriendsFrameWhoEvent()
+    SuppressBlizzardWhoFrames()
     C_FriendList.SetWhoToUi(true)
     self.lastWhoTimestamp = GetTime()
 
@@ -175,32 +206,32 @@ function WhoProvider:HandleWhoListUpdate()
     WhoProvider.activeQuery = nil
     CancelTimeoutTimer()
 
-    local players = WhoProvider:ParseWhoResults(completedQuery.options)
+    local players, isCapped = WhoProvider:ParseWhoResults(completedQuery.options)
     local cacheKey = GetCacheKey(completedQuery.innData.zoneName, completedQuery.options)
     WhoProvider.cache[cacheKey] = {
         timestamp = GetTime(),
         players = players,
+        isCapped = isCapped,
     }
 
     if completedQuery.callbacks and completedQuery.callbacks.onSuccess then
-        completedQuery.callbacks.onSuccess(players, false)
+        completedQuery.callbacks.onSuccess(players, false, isCapped)
     end
 end
 
 function WhoProvider:OnInitialize()
     ns.Events:RegisterEvent("WHO_LIST_UPDATE", WhoProvider.HandleWhoListUpdate)
 
-    if FriendsFrame then
-        FriendsFrame:HookScript("OnShow", function()
-            RestoreFriendsFrameWhoEvent()
-        end)
-    end
+    EnsureRestoreHook(_G.FriendsFrame)
+    EnsureRestoreHook(_G.WhoFrame)
+    EnsureRestoreHook(_G.LFGParentFrame)
+    EnsureRestoreHook(_G.LFGWhoListFrame)
 
     if C_FriendList and C_FriendList.SendWho then
         hooksecurefunc(C_FriendList, "SendWho", function(_, origin)
             WhoProvider.lastWhoTimestamp = GetTime()
             if origin ~= nil then
-                RestoreFriendsFrameWhoEvent()
+                RestoreBlizzardWhoFrames()
             end
         end)
     end

@@ -16,6 +16,7 @@ ns.constants = {
     HEARTHSTONE_TEXTURE = "Interface\\Icons\\INV_Misc_Rune_01",
     SETTINGS_ICON_FALLBACK = "Interface\\Buttons\\UI-OptionsButton",
     MAX_CHAT_LENGTH = 255,
+    MAX_WHO_RESULTS = 50,
     WHO_THROTTLE_SECONDS = 6,
     WHO_TIMEOUT_SECONDS = 10,
     WHO_CACHE_TTL_SECONDS = 45,

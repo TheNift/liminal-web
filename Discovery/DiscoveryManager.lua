@@ -49,23 +49,26 @@ function DiscoveryManager:QueryInn(innData, forceRefresh)
         innData = innData,
         players = {},
         fromCache = false,
+        isCapped = false,
         cooldownRemaining = 0,
     })
 
     self.primaryProvider:Query(innData, options, {
-        onSuccess = function(players, fromCache)
+        onSuccess = function(players, fromCache, isCapped)
             ns.QueryStateMachine:Transition(QueryState.READY, {
                 innData = innData,
                 players = players,
                 fromCache = fromCache,
+                isCapped = isCapped == true,
                 cooldownRemaining = 0,
             })
         end,
-        onThrottled = function(remainingSeconds, fallbackPlayers)
+        onThrottled = function(remainingSeconds, fallbackPlayers, isCapped)
             ns.QueryStateMachine:Transition(QueryState.THROTTLED, {
                 innData = innData,
                 players = fallbackPlayers,
                 fromCache = #fallbackPlayers > 0,
+                isCapped = isCapped == true,
                 cooldownRemaining = remainingSeconds,
             })
         end,
@@ -74,6 +77,7 @@ function DiscoveryManager:QueryInn(innData, forceRefresh)
                 innData = innData,
                 players = {},
                 fromCache = false,
+                isCapped = false,
                 cooldownRemaining = 0,
             })
         end,

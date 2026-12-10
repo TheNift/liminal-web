@@ -49,6 +49,7 @@ QueryStateMachine.state = QueryState.IDLE
 QueryStateMachine.innData = nil
 QueryStateMachine.players = {}
 QueryStateMachine.fromCache = false
+QueryStateMachine.isCapped = false
 QueryStateMachine.cooldownRemaining = 0
 
 local subscribers = {}
@@ -67,6 +68,7 @@ function QueryStateMachine:Notify()
         innData = self.innData,
         players = self.players,
         fromCache = self.fromCache,
+        isCapped = self.isCapped,
         cooldownRemaining = self.cooldownRemaining,
     }
     for callback in pairs(subscribers) do
@@ -91,6 +93,9 @@ function QueryStateMachine:Transition(nextState, payload)
         if payload.fromCache ~= nil then
             self.fromCache = payload.fromCache
         end
+        if payload.isCapped ~= nil then
+            self.isCapped = payload.isCapped
+        end
         if payload.cooldownRemaining ~= nil then
             self.cooldownRemaining = payload.cooldownRemaining
         end
@@ -100,6 +105,7 @@ function QueryStateMachine:Transition(nextState, payload)
         self.innData = nil
         self.players = {}
         self.fromCache = false
+        self.isCapped = false
         self.cooldownRemaining = 0
     end
 

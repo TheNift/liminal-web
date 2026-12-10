@@ -2,6 +2,42 @@ local _, ns = ...
 
 local PlayerActionMenu = ns:RegisterModule("PlayerActionMenu")
 
+local MenuState = {
+    CLOSED = "CLOSED",
+    OPEN = "OPEN",
+}
+
+PlayerActionMenu.MenuState = MenuState
+PlayerActionMenu.state = MenuState.CLOSED
+PlayerActionMenu.activeMenu = nil
+
+local closedListeners = {}
+
+function PlayerActionMenu:SubscribeClosed(callback)
+    closedListeners[callback] = true
+end
+
+function PlayerActionMenu:NotifyClosed()
+    for callback in pairs(closedListeners) do
+        callback()
+    end
+end
+
+function PlayerActionMenu:IsOpen()
+    if self.state ~= MenuState.OPEN then
+        return false
+    end
+    if Menu and Menu.GetManager then
+        local manager = Menu.GetManager()
+        if manager and manager.IsAnyMenuOpen and not manager:IsAnyMenuOpen() then
+            self.state = MenuState.CLOSED
+            self.activeMenu = nil
+            return false
+        end
+    end
+    return true
+end
+
 function PlayerActionMenu:Show(anchorFrame, playerEntry, innData)
     if not anchorFrame or not playerEntry then
         return
@@ -10,7 +46,11 @@ function PlayerActionMenu:Show(anchorFrame, playerEntry, innData)
         return
     end
 
-    MenuUtil.CreateContextMenu(anchorFrame, function(_, rootDescription)
+    if GameTooltip and GameTooltip:IsShown() then
+        GameTooltip:Hide()
+    end
+
+    local menu = MenuUtil.CreateContextMenu(anchorFrame, function(_, rootDescription)
         local titleText = playerEntry.displayName or playerEntry.name or "Player"
         if playerEntry.classFilename and C_ClassColor and C_ClassColor.GetClassColor then
             local classColor = C_ClassColor.GetClassColor(playerEntry.classFilename)
@@ -33,4 +73,21 @@ function PlayerActionMenu:Show(anchorFrame, playerEntry, innData)
             ns.GroupActions:InviteOrRequest(playerEntry)
         end)
     end)
+
+    if menu then
+        self.activeMenu = menu
+        self.state = MenuState.OPEN
+        if menu.SetClosedCallback then
+            menu:SetClosedCallback(function()
+                if PlayerActionMenu.activeMenu == menu then
+                    PlayerActionMenu.activeMenu = nil
+                    PlayerActionMenu.state = MenuState.CLOSED
+                    PlayerActionMenu:NotifyClosed()
+                end
+            end)
+        end
+    else
+        self.activeMenu = nil
+        self.state = MenuState.CLOSED
+    end
 end

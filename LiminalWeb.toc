@@ -29,4 +29,5 @@ UI\WindowStateMachine.lua
 UI\PlayerActionMenu.lua
 UI\PlayerList.lua
 UI\SettingsDrawer.lua
+UI\MinimapButton.lua
 UI\MainFrame.lua

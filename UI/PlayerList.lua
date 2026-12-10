@@ -13,6 +13,7 @@ PlayerList.scrollBar = nil
 PlayerList.scrollView = nil
 PlayerList.currentInn = nil
 PlayerList.cooldownTicker = nil
+PlayerList.hoveredRow = nil
 
 local function StopCooldownTicker()
     if PlayerList.cooldownTicker then
@@ -30,6 +31,45 @@ local function FormatClassColoredName(playerEntry)
         end
     end
     return label
+end
+
+local function FormatPlayerCount(count, isCapped)
+    local maxResults = ns.constants.MAX_WHO_RESULTS
+    if count >= maxResults or (isCapped and count >= maxResults - 1) then
+        return tostring(maxResults) .. "+"
+    end
+    return tostring(count)
+end
+
+function PlayerList:ShowRowTooltip(row)
+    local entry = row and row.playerEntry
+    if not entry then
+        return
+    end
+    if ns.PlayerActionMenu and ns.PlayerActionMenu:IsOpen() then
+        return
+    end
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    GameTooltip:SetText(FormatClassColoredName(entry))
+    if entry.level and entry.level > 0 then
+        local classLabel = entry.className ~= "" and (" " .. entry.className) or ""
+        GameTooltip:AddLine("Level " .. tostring(entry.level) .. classLabel, 0.9, 0.9, 0.9)
+    end
+    if entry.guild and entry.guild ~= "" then
+        GameTooltip:AddLine("<" .. entry.guild .. ">", 0.65, 0.85, 0.65)
+    end
+    if entry.area and entry.area ~= "" then
+        GameTooltip:AddLine(entry.area, 0.75, 0.75, 0.75)
+    end
+    GameTooltip:AddLine("Click for Whisper / Preset / Invite", 0.2, 1, 0.2)
+    GameTooltip:Show()
+end
+
+function PlayerList:OnContextMenuClosed()
+    local row = self.hoveredRow
+    if row and row:IsVisible() and row.playerEntry and row:IsMouseOver() then
+        self:ShowRowTooltip(row)
+    end
 end
 
 function PlayerList:CreateRowFrame(button)
@@ -59,32 +99,22 @@ function PlayerList:CreateRowFrame(button)
 
     button:SetScript("OnClick", function(row)
         if row.playerEntry then
+            if GameTooltip:GetOwner() == row then
+                GameTooltip:Hide()
+            end
             ns.PlayerActionMenu:Show(row, row.playerEntry, PlayerList.currentInn)
         end
     end)
 
     button:SetScript("OnEnter", function(row)
-        local entry = row.playerEntry
-        if not entry then
-            return
-        end
-        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-        GameTooltip:SetText(FormatClassColoredName(entry))
-        if entry.level and entry.level > 0 then
-            local classLabel = entry.className ~= "" and (" " .. entry.className) or ""
-            GameTooltip:AddLine("Level " .. tostring(entry.level) .. classLabel, 0.9, 0.9, 0.9)
-        end
-        if entry.guild and entry.guild ~= "" then
-            GameTooltip:AddLine("<" .. entry.guild .. ">", 0.65, 0.85, 0.65)
-        end
-        if entry.area and entry.area ~= "" then
-            GameTooltip:AddLine(entry.area, 0.75, 0.75, 0.75)
-        end
-        GameTooltip:AddLine("Click for Whisper / Preset / Invite", 0.2, 1, 0.2)
-        GameTooltip:Show()
+        PlayerList.hoveredRow = row
+        PlayerList:ShowRowTooltip(row)
     end)
 
     button:SetScript("OnLeave", function(row)
+        if PlayerList.hoveredRow == row then
+            PlayerList.hoveredRow = nil
+        end
         if GameTooltip:GetOwner() == row then
             GameTooltip:Hide()
         end
@@ -172,6 +202,9 @@ function PlayerList:Build(parentFrame)
         end
     end)
     scrollView:SetElementResetter(function(button)
+        if PlayerList.hoveredRow == button then
+            PlayerList.hoveredRow = nil
+        end
         button.playerEntry = nil
     end)
 
@@ -184,6 +217,10 @@ function PlayerList:Build(parentFrame)
     statusText:SetTextColor(0.8, 0.8, 0.8)
     statusText:Hide()
     frame.StatusText = statusText
+
+    frame:SetScript("OnHide", function()
+        PlayerList.hoveredRow = nil
+    end)
 
     self.frame = frame
     self.scrollBox = scrollBox
@@ -285,8 +322,9 @@ function PlayerList:RenderQuerySnapshot(snapshot)
         self.frame.StatusText:Show()
     elseif snapshot.state == QueryState.READY then
         local count = snapshot.players and #snapshot.players or 0
+        local countLabel = FormatPlayerCount(count, snapshot.isCapped)
         local cacheSuffix = snapshot.fromCache and " (cached)" or ""
-        self.frame.SubtitleText:SetText(string.format("%d %s in %s%s", count, targetLabel, zoneName, cacheSuffix))
+        self.frame.SubtitleText:SetText(string.format("%s %s in %s%s", countLabel, targetLabel, zoneName, cacheSuffix))
         if count == 0 then
             self.frame.StatusText:SetText("No online " .. targetLabel .. " found in " .. zoneName .. ".")
             self.frame.StatusText:Show()
@@ -296,12 +334,14 @@ function PlayerList:RenderQuerySnapshot(snapshot)
     elseif snapshot.state == QueryState.THROTTLED then
         local count = snapshot.players and #snapshot.players or 0
         local waitSeconds = math.ceil(snapshot.cooldownRemaining or ns.DiscoveryManager:GetCooldownRemaining())
-        self.frame.SubtitleText:SetText(zoneName)
-        if count == 0 then
+        if count > 0 then
+            local countLabel = FormatPlayerCount(count, snapshot.isCapped)
+            self.frame.SubtitleText:SetText(string.format("%s %s in %s (cached)", countLabel, targetLabel, zoneName))
+            self.frame.StatusText:Hide()
+        else
+            self.frame.SubtitleText:SetText(zoneName)
             self.frame.StatusText:SetText(string.format("Search cooling down (%ds). Click Refresh when ready.", waitSeconds))
             self.frame.StatusText:Show()
-        else
-            self.frame.StatusText:Hide()
         end
     elseif snapshot.state == QueryState.TIMED_OUT then
         self.frame.SubtitleText:SetText(zoneName)
@@ -332,11 +372,13 @@ function PlayerList:SyncWithWindowState(windowSnapshot, containerFrame)
             innData = ns.QueryStateMachine.innData or windowSnapshot.selectedInn,
             players = ns.QueryStateMachine.players,
             fromCache = ns.QueryStateMachine.fromCache,
+            isCapped = ns.QueryStateMachine.isCapped,
             cooldownRemaining = ns.QueryStateMachine.cooldownRemaining,
         })
     else
         StopCooldownTicker()
         self.currentInn = nil
+        self.hoveredRow = nil
         self.frame:Hide()
     end
 end
@@ -344,5 +386,9 @@ end
 function PlayerList:OnInitialize()
     ns.QueryStateMachine:Subscribe(function(snapshot)
         PlayerList:RenderQuerySnapshot(snapshot)
+    end)
+
+    ns.PlayerActionMenu:SubscribeClosed(function()
+        PlayerList:OnContextMenuClosed()
     end)
 end
