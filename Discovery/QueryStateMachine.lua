@@ -76,6 +76,15 @@ function QueryStateMachine:Notify()
     end
 end
 
+function QueryStateMachine:UpdatePlayers(players)
+    if self.state ~= QueryState.READY and self.state ~= QueryState.THROTTLED then
+        return false
+    end
+    self.players = players or {}
+    self:Notify()
+    return true
+end
+
 function QueryStateMachine:Transition(nextState, payload)
     local allowed = VALID_TRANSITIONS[self.state]
     if not allowed or not allowed[nextState] then

@@ -2,23 +2,51 @@ local _, ns = ...
 
 local PlayerList = ns:RegisterModule("PlayerList")
 
+local TooltipState = {
+    ENABLED = "ENABLED",
+    SUPPRESSED_BY_CLICK = "SUPPRESSED_BY_CLICK",
+    SUPPRESSED_BY_MENU = "SUPPRESSED_BY_MENU",
+}
+
 local POPUP_WIDTH = 248
 local POPUP_HEIGHT = 276
 local ROW_HEIGHT = 22
 local MARGIN = 8
 
+PlayerList.TooltipState = TooltipState
+PlayerList.tooltipState = TooltipState.ENABLED
 PlayerList.frame = nil
+PlayerList.mouseEventFrame = nil
 PlayerList.scrollBox = nil
 PlayerList.scrollBar = nil
 PlayerList.scrollView = nil
 PlayerList.currentInn = nil
+PlayerList.lastRenderedInnID = nil
+PlayerList.pendingSnapshot = nil
 PlayerList.cooldownTicker = nil
 PlayerList.hoveredRow = nil
+PlayerList.restoreScheduled = false
 
 local function StopCooldownTicker()
     if PlayerList.cooldownTicker then
         PlayerList.cooldownTicker:Cancel()
         PlayerList.cooldownTicker = nil
+    end
+end
+
+local function IsAnyMouseButtonPressed()
+    if IsMouseButtonDown then
+        return IsMouseButtonDown() == true
+    end
+    return false
+end
+
+local function HideOwnedTooltip()
+    if GameTooltip and GameTooltip:IsShown() then
+        local owner = GameTooltip:GetOwner()
+        if owner and (owner == PlayerList.hoveredRow or owner:GetParent() == PlayerList.scrollBox or (PlayerList.scrollBox and owner.IsDescendantOf and owner:IsDescendantOf(PlayerList.scrollBox))) then
+            GameTooltip:Hide()
+        end
     end
 end
 
@@ -41,16 +69,80 @@ local function FormatPlayerCount(count, isCapped)
     return tostring(count)
 end
 
+function PlayerList:SetTooltipState(nextState)
+    self.tooltipState = nextState
+    if nextState ~= TooltipState.ENABLED then
+        HideOwnedTooltip()
+    end
+end
+
+function PlayerList:ScheduleTooltipStateEvaluation()
+    if self.restoreScheduled then
+        return
+    end
+    self.restoreScheduled = true
+    C_Timer.After(0, function()
+        PlayerList.restoreScheduled = false
+        if not PlayerList.frame or not PlayerList.frame:IsShown() then
+            PlayerList.tooltipState = TooltipState.ENABLED
+            return
+        end
+        if ns.PlayerActionMenu and ns.PlayerActionMenu:IsOpen() then
+            PlayerList:SetTooltipState(TooltipState.SUPPRESSED_BY_MENU)
+            return
+        end
+        if IsAnyMouseButtonPressed() then
+            PlayerList:SetTooltipState(TooltipState.SUPPRESSED_BY_CLICK)
+            return
+        end
+        PlayerList.tooltipState = TooltipState.ENABLED
+        local row = PlayerList.hoveredRow
+        if row and row:IsVisible() and row.playerEntry and row:IsMouseOver() then
+            PlayerList:ShowRowTooltip(row)
+        end
+    end)
+end
+
+function PlayerList:HandleGlobalMouseDown()
+    if not self.frame or not self.frame:IsShown() then
+        return
+    end
+    self:SetTooltipState(TooltipState.SUPPRESSED_BY_CLICK)
+end
+
+function PlayerList:HandleGlobalMouseUp()
+    if not self.frame or not self.frame:IsShown() then
+        return
+    end
+    self:ScheduleTooltipStateEvaluation()
+end
+
 function PlayerList:ShowRowTooltip(row)
     local entry = row and row.playerEntry
     if not entry then
         return
     end
+    if IsAnyMouseButtonPressed() then
+        self:SetTooltipState(TooltipState.SUPPRESSED_BY_CLICK)
+        return
+    end
     if ns.PlayerActionMenu and ns.PlayerActionMenu:IsOpen() then
+        self:SetTooltipState(TooltipState.SUPPRESSED_BY_MENU)
+        return
+    end
+    if self.tooltipState ~= TooltipState.ENABLED then
         return
     end
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:SetText(FormatClassColoredName(entry))
+    if entry.isResting then
+        local subzone = entry.restingSubzone or ""
+        if subzone ~= "" and subzone ~= entry.area then
+            GameTooltip:AddLine("Resting (" .. subzone .. ")", 0.2, 1, 0.35)
+        else
+            GameTooltip:AddLine("Resting", 0.2, 1, 0.35)
+        end
+    end
     if entry.level and entry.level > 0 then
         local classLabel = entry.className ~= "" and (" " .. entry.className) or ""
         GameTooltip:AddLine("Level " .. tostring(entry.level) .. classLabel, 0.9, 0.9, 0.9)
@@ -66,10 +158,16 @@ function PlayerList:ShowRowTooltip(row)
 end
 
 function PlayerList:OnContextMenuClosed()
-    local row = self.hoveredRow
-    if row and row:IsVisible() and row.playerEntry and row:IsMouseOver() then
-        self:ShowRowTooltip(row)
+    if self.pendingSnapshot then
+        local deferred = self.pendingSnapshot
+        self.pendingSnapshot = nil
+        self:RenderQuerySnapshot(deferred)
     end
+    if IsAnyMouseButtonPressed() or self.tooltipState == TooltipState.SUPPRESSED_BY_CLICK then
+        self:SetTooltipState(TooltipState.SUPPRESSED_BY_CLICK)
+        return
+    end
+    self:ScheduleTooltipStateEvaluation()
 end
 
 function PlayerList:CreateRowFrame(button)
@@ -85,24 +183,36 @@ function PlayerList:CreateRowFrame(button)
     highlight:SetBlendMode("ADD")
     highlight:SetAlpha(0.55)
 
-    local nameText = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    nameText:SetPoint("LEFT", button, "LEFT", 6, 0)
-    nameText:SetPoint("RIGHT", button, "RIGHT", -46, 0)
-    nameText:SetJustifyH("LEFT")
-    nameText:SetWordWrap(false)
-    button.NameText = nameText
-
     local levelText = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     levelText:SetPoint("RIGHT", button, "RIGHT", -6, 0)
     levelText:SetJustifyH("RIGHT")
     button.LevelText = levelText
 
+    local nameText = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    nameText:SetPoint("LEFT", button, "LEFT", 6, 0)
+    nameText:SetPoint("RIGHT", levelText, "LEFT", -6, 0)
+    nameText:SetJustifyH("LEFT")
+    nameText:SetWordWrap(false)
+    button.NameText = nameText
+
+    button:SetScript("OnMouseDown", function()
+        PlayerList:SetTooltipState(TooltipState.SUPPRESSED_BY_CLICK)
+    end)
+
+    button:SetScript("OnMouseUp", function()
+        PlayerList:ScheduleTooltipStateEvaluation()
+    end)
+
     button:SetScript("OnClick", function(row)
         if row.playerEntry then
+            PlayerList:SetTooltipState(TooltipState.SUPPRESSED_BY_MENU)
             if GameTooltip:GetOwner() == row then
                 GameTooltip:Hide()
             end
             ns.PlayerActionMenu:Show(row, row.playerEntry, PlayerList.currentInn)
+            if not ns.PlayerActionMenu:IsOpen() then
+                PlayerList:ScheduleTooltipStateEvaluation()
+            end
         end
     end)
 
@@ -195,8 +305,12 @@ function PlayerList:Build(parentFrame)
         PlayerList:CreateRowFrame(button)
         button.playerEntry = elementData
         button.NameText:SetText(FormatClassColoredName(elementData))
-        if elementData.level and elementData.level > 0 then
+        if elementData.isResting then
+            button.LevelText:SetText("Resting")
+            button.LevelText:SetTextColor(0.2, 1, 0.35)
+        elseif elementData.level and elementData.level > 0 then
             button.LevelText:SetText("Lv " .. tostring(elementData.level))
+            button.LevelText:SetTextColor(1, 0.82, 0)
         else
             button.LevelText:SetText("")
         end
@@ -204,6 +318,9 @@ function PlayerList:Build(parentFrame)
     scrollView:SetElementResetter(function(button)
         if PlayerList.hoveredRow == button then
             PlayerList.hoveredRow = nil
+        end
+        if GameTooltip and GameTooltip:GetOwner() == button then
+            GameTooltip:Hide()
         end
         button.playerEntry = nil
     end)
@@ -218,11 +335,32 @@ function PlayerList:Build(parentFrame)
     statusText:Hide()
     frame.StatusText = statusText
 
+    local mouseEventFrame = CreateFrame("Frame", nil, frame)
+    mouseEventFrame:SetScript("OnEvent", function(_, eventName)
+        if eventName == "GLOBAL_MOUSE_DOWN" then
+            PlayerList:HandleGlobalMouseDown()
+        elseif eventName == "GLOBAL_MOUSE_UP" then
+            PlayerList:HandleGlobalMouseUp()
+        end
+    end)
+
+    frame:SetScript("OnShow", function()
+        PlayerList.tooltipState = TooltipState.ENABLED
+        mouseEventFrame:RegisterEvent("GLOBAL_MOUSE_DOWN")
+        mouseEventFrame:RegisterEvent("GLOBAL_MOUSE_UP")
+    end)
+
     frame:SetScript("OnHide", function()
+        mouseEventFrame:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+        mouseEventFrame:UnregisterEvent("GLOBAL_MOUSE_UP")
         PlayerList.hoveredRow = nil
+        PlayerList.pendingSnapshot = nil
+        PlayerList.lastRenderedInnID = nil
+        PlayerList.tooltipState = TooltipState.ENABLED
     end)
 
     self.frame = frame
+    self.mouseEventFrame = mouseEventFrame
     self.scrollBox = scrollBox
     self.scrollBar = scrollBar
     self.scrollView = scrollView
@@ -306,6 +444,17 @@ function PlayerList:RenderQuerySnapshot(snapshot)
     end
 
     local innData = snapshot.innData or self.currentInn
+    local innID = innData and innData.id or nil
+    local sameInn = innID ~= nil and innID == self.lastRenderedInnID
+
+    if sameInn and ns.PlayerActionMenu and ns.PlayerActionMenu:IsOpen() then
+        self.pendingSnapshot = snapshot
+        return
+    end
+
+    self.pendingSnapshot = nil
+    self.lastRenderedInnID = innID
+
     local zoneName = (innData and innData.zoneName) or "zone"
     local targetLabel = ns.Database:Get("magesOnly") and "Mages" or "players"
     local QueryState = ns.QueryStateMachine.QueryState
@@ -314,7 +463,8 @@ function PlayerList:RenderQuerySnapshot(snapshot)
     if snapshot.players and #snapshot.players > 0 then
         dataProvider:InsertTable(snapshot.players)
     end
-    self.scrollView:SetDataProvider(dataProvider)
+    local retainScroll = sameInn and ((ScrollBoxConstants and ScrollBoxConstants.RetainScrollPosition) or true) or false
+    self.scrollView:SetDataProvider(dataProvider, retainScroll)
 
     if snapshot.state == QueryState.QUERYING then
         self.frame.SubtitleText:SetText("Searching " .. zoneName .. "...")
@@ -379,6 +529,8 @@ function PlayerList:SyncWithWindowState(windowSnapshot, containerFrame)
         StopCooldownTicker()
         self.currentInn = nil
         self.hoveredRow = nil
+        self.pendingSnapshot = nil
+        self.lastRenderedInnID = nil
         self.frame:Hide()
     end
 end

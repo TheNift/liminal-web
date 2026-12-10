@@ -19,6 +19,7 @@ Core\GroupActions.lua
 Data\Inns.lua
 Discovery\QueryStateMachine.lua
 Discovery\WhoProvider.lua
+Discovery\RestingBeacon.lua
 Discovery\DiscoveryManager.lua
 Map\HearthstonePin.lua
 Map\HearthstonePin.xml
