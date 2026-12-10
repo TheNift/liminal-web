@@ -1,5 +1,7 @@
 # Liminal Web
 
+**If both you and the other player have the addon, you can see when they're in an inn!**
+
 **World of Warcraft: Forever** addon providing a clean, vanilla-styled world map for locating online Mages at inns and capitals to travel with **Scroll of Liminal Passage**.
 
 ## Features
