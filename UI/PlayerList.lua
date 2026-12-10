@@ -1,0 +1,348 @@
+local _, ns = ...
+
+local PlayerList = ns:RegisterModule("PlayerList")
+
+local POPUP_WIDTH = 248
+local POPUP_HEIGHT = 276
+local ROW_HEIGHT = 22
+local MARGIN = 8
+
+PlayerList.frame = nil
+PlayerList.scrollBox = nil
+PlayerList.scrollBar = nil
+PlayerList.scrollView = nil
+PlayerList.currentInn = nil
+PlayerList.cooldownTicker = nil
+
+local function StopCooldownTicker()
+    if PlayerList.cooldownTicker then
+        PlayerList.cooldownTicker:Cancel()
+        PlayerList.cooldownTicker = nil
+    end
+end
+
+local function FormatClassColoredName(playerEntry)
+    local label = playerEntry.displayName or playerEntry.name or ""
+    if playerEntry.classFilename and C_ClassColor and C_ClassColor.GetClassColor then
+        local color = C_ClassColor.GetClassColor(playerEntry.classFilename)
+        if color then
+            return color:WrapTextInColorCode(label)
+        end
+    end
+    return label
+end
+
+function PlayerList:CreateRowFrame(button)
+    if button.initialized then
+        return
+    end
+    button.initialized = true
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+    local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints()
+    highlight:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    highlight:SetBlendMode("ADD")
+    highlight:SetAlpha(0.55)
+
+    local nameText = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    nameText:SetPoint("LEFT", button, "LEFT", 6, 0)
+    nameText:SetPoint("RIGHT", button, "RIGHT", -46, 0)
+    nameText:SetJustifyH("LEFT")
+    nameText:SetWordWrap(false)
+    button.NameText = nameText
+
+    local levelText = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    levelText:SetPoint("RIGHT", button, "RIGHT", -6, 0)
+    levelText:SetJustifyH("RIGHT")
+    button.LevelText = levelText
+
+    button:SetScript("OnClick", function(row)
+        if row.playerEntry then
+            ns.PlayerActionMenu:Show(row, row.playerEntry, PlayerList.currentInn)
+        end
+    end)
+
+    button:SetScript("OnEnter", function(row)
+        local entry = row.playerEntry
+        if not entry then
+            return
+        end
+        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+        GameTooltip:SetText(FormatClassColoredName(entry))
+        if entry.level and entry.level > 0 then
+            local classLabel = entry.className ~= "" and (" " .. entry.className) or ""
+            GameTooltip:AddLine("Level " .. tostring(entry.level) .. classLabel, 0.9, 0.9, 0.9)
+        end
+        if entry.guild and entry.guild ~= "" then
+            GameTooltip:AddLine("<" .. entry.guild .. ">", 0.65, 0.85, 0.65)
+        end
+        if entry.area and entry.area ~= "" then
+            GameTooltip:AddLine(entry.area, 0.75, 0.75, 0.75)
+        end
+        GameTooltip:AddLine("Click for Whisper / Preset / Invite", 0.2, 1, 0.2)
+        GameTooltip:Show()
+    end)
+
+    button:SetScript("OnLeave", function(row)
+        if GameTooltip:GetOwner() == row then
+            GameTooltip:Hide()
+        end
+    end)
+end
+
+function PlayerList:Build(parentFrame)
+    if self.frame then
+        return self.frame
+    end
+
+    local frame = CreateFrame("Frame", "LiminalWebPlayerList", parentFrame, "BackdropTemplate")
+    frame:SetSize(POPUP_WIDTH, POPUP_HEIGHT)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameLevel(parentFrame:GetFrameLevel() + 40)
+    frame:EnableMouse(true)
+    frame:SetClampedToScreen(true)
+    frame:SetBackdrop({
+        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background-Dark",
+        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+        tile = true,
+        tileSize = 32,
+        edgeSize = 24,
+        insets = { left = 6, right = 6, top = 6, bottom = 6 },
+    })
+    frame:Hide()
+
+    local titleText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    titleText:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -12)
+    titleText:SetPoint("RIGHT", frame, "TOPRIGHT", -34, -12)
+    titleText:SetJustifyH("LEFT")
+    titleText:SetWordWrap(false)
+    frame.TitleText = titleText
+
+    local subtitleText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    subtitleText:SetPoint("TOPLEFT", titleText, "BOTTOMLEFT", 0, -2)
+    subtitleText:SetPoint("RIGHT", frame, "TOPRIGHT", -82, -26)
+    subtitleText:SetJustifyH("LEFT")
+    subtitleText:SetWordWrap(false)
+    subtitleText:SetTextColor(0.72, 0.72, 0.72)
+    frame.SubtitleText = subtitleText
+
+    local closeButton = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+    closeButton:SetSize(24, 24)
+    closeButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
+    closeButton:SetScript("OnClick", function()
+        ns.WindowStateMachine:ClosePlayerList()
+    end)
+
+    local refreshButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    refreshButton:SetSize(64, 20)
+    refreshButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -28)
+    refreshButton:SetText("Refresh")
+    refreshButton:SetScript("OnClick", function()
+        if PlayerList.currentInn then
+            ns.DiscoveryManager:QueryInn(PlayerList.currentInn, true)
+        end
+    end)
+    frame.RefreshButton = refreshButton
+
+    local divider = frame:CreateTexture(nil, "ARTWORK")
+    divider:SetColorTexture(0.45, 0.40, 0.30, 0.6)
+    divider:SetHeight(1)
+    divider:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -52)
+    divider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -10, -52)
+
+    local scrollBox = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
+    scrollBox:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -56)
+    scrollBox:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -28, 12)
+
+    local scrollBar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
+    scrollBar:SetPoint("TOPLEFT", scrollBox, "TOPRIGHT", 6, -2)
+    scrollBar:SetPoint("BOTTOMLEFT", scrollBox, "BOTTOMRIGHT", 6, 2)
+
+    local scrollView = CreateScrollBoxListLinearView(2, 2, 2, 2, 2)
+    scrollView:SetElementExtent(ROW_HEIGHT)
+    scrollView:SetElementInitializer("Button", function(button, elementData)
+        PlayerList:CreateRowFrame(button)
+        button.playerEntry = elementData
+        button.NameText:SetText(FormatClassColoredName(elementData))
+        if elementData.level and elementData.level > 0 then
+            button.LevelText:SetText("Lv " .. tostring(elementData.level))
+        else
+            button.LevelText:SetText("")
+        end
+    end)
+    scrollView:SetElementResetter(function(button)
+        button.playerEntry = nil
+    end)
+
+    ScrollUtil.InitScrollBoxListWithScrollBar(scrollBox, scrollBar, scrollView)
+
+    local statusText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    statusText:SetPoint("CENTER", scrollBox, "CENTER", 0, 0)
+    statusText:SetWidth(POPUP_WIDTH - 48)
+    statusText:SetJustifyH("CENTER")
+    statusText:SetTextColor(0.8, 0.8, 0.8)
+    statusText:Hide()
+    frame.StatusText = statusText
+
+    self.frame = frame
+    self.scrollBox = scrollBox
+    self.scrollBar = scrollBar
+    self.scrollView = scrollView
+    return frame
+end
+
+function PlayerList:AnchorToPin(anchorPin, containerFrame)
+    if not self.frame then
+        return
+    end
+    self.frame:ClearAllPoints()
+    if not anchorPin or not containerFrame then
+        self.frame:SetPoint("CENTER", containerFrame or UIParent, "CENTER")
+        return
+    end
+
+    local pinCenterX, pinCenterY = anchorPin:GetCenter()
+    local containerLeft = containerFrame:GetLeft()
+    local containerRight = containerFrame:GetRight()
+    local containerTop = containerFrame:GetTop()
+    local containerBottom = containerFrame:GetBottom()
+
+    if not pinCenterX or not containerRight or not containerLeft or not containerTop or not containerBottom then
+        self.frame:SetPoint("TOPLEFT", anchorPin, "TOPRIGHT", MARGIN, 0)
+        return
+    end
+
+    local fitsRight = (pinCenterX + 14 + POPUP_WIDTH) <= containerRight
+    local fitsBottom = (pinCenterY - POPUP_HEIGHT) >= containerBottom
+
+    if fitsRight and fitsBottom then
+        self.frame:SetPoint("TOPLEFT", anchorPin, "TOPRIGHT", MARGIN, 8)
+    elseif fitsRight and not fitsBottom then
+        self.frame:SetPoint("BOTTOMLEFT", anchorPin, "BOTTOMRIGHT", MARGIN, -8)
+    elseif not fitsRight and fitsBottom then
+        self.frame:SetPoint("TOPRIGHT", anchorPin, "TOPLEFT", -MARGIN, 8)
+    else
+        self.frame:SetPoint("BOTTOMRIGHT", anchorPin, "BOTTOMLEFT", -MARGIN, -8)
+    end
+end
+
+function PlayerList:UpdateRefreshButtonState()
+    if not self.frame then
+        return
+    end
+    local remaining = ns.DiscoveryManager:GetCooldownRemaining()
+    if remaining > 0.2 then
+        self.frame.RefreshButton:Disable()
+        self.frame.RefreshButton:SetText(string.format("%ds", math.ceil(remaining)))
+    else
+        self.frame.RefreshButton:Enable()
+        self.frame.RefreshButton:SetText("Refresh")
+    end
+end
+
+function PlayerList:EnsureCooldownTicker()
+    if self.cooldownTicker then
+        return
+    end
+    self.cooldownTicker = C_Timer.NewTicker(0.5, function()
+        if not self.frame or not self.frame:IsShown() then
+            StopCooldownTicker()
+            return
+        end
+        self:UpdateRefreshButtonState()
+        local remaining = ns.DiscoveryManager:GetCooldownRemaining()
+        if remaining <= 0 then
+            StopCooldownTicker()
+            if ns.QueryStateMachine.state == ns.QueryStateMachine.QueryState.THROTTLED then
+                self.frame.StatusText:SetText("Ready. Click Refresh to search.")
+            end
+        elseif ns.QueryStateMachine.state == ns.QueryStateMachine.QueryState.THROTTLED then
+            self.frame.StatusText:SetText(string.format("Search cooling down (%ds). Click Refresh when ready.", math.ceil(remaining)))
+        end
+    end)
+end
+
+function PlayerList:RenderQuerySnapshot(snapshot)
+    if not self.frame or not self.frame:IsShown() then
+        return
+    end
+
+    local innData = snapshot.innData or self.currentInn
+    local zoneName = (innData and innData.zoneName) or "zone"
+    local targetLabel = ns.Database:Get("magesOnly") and "Mages" or "players"
+    local QueryState = ns.QueryStateMachine.QueryState
+
+    local dataProvider = CreateDataProvider()
+    if snapshot.players and #snapshot.players > 0 then
+        dataProvider:InsertTable(snapshot.players)
+    end
+    self.scrollView:SetDataProvider(dataProvider)
+
+    if snapshot.state == QueryState.QUERYING then
+        self.frame.SubtitleText:SetText("Searching " .. zoneName .. "...")
+        self.frame.StatusText:SetText("Searching for online " .. targetLabel .. " in " .. zoneName .. "...")
+        self.frame.StatusText:Show()
+    elseif snapshot.state == QueryState.READY then
+        local count = snapshot.players and #snapshot.players or 0
+        local cacheSuffix = snapshot.fromCache and " (cached)" or ""
+        self.frame.SubtitleText:SetText(string.format("%d %s in %s%s", count, targetLabel, zoneName, cacheSuffix))
+        if count == 0 then
+            self.frame.StatusText:SetText("No online " .. targetLabel .. " found in " .. zoneName .. ".")
+            self.frame.StatusText:Show()
+        else
+            self.frame.StatusText:Hide()
+        end
+    elseif snapshot.state == QueryState.THROTTLED then
+        local count = snapshot.players and #snapshot.players or 0
+        local waitSeconds = math.ceil(snapshot.cooldownRemaining or ns.DiscoveryManager:GetCooldownRemaining())
+        self.frame.SubtitleText:SetText(zoneName)
+        if count == 0 then
+            self.frame.StatusText:SetText(string.format("Search cooling down (%ds). Click Refresh when ready.", waitSeconds))
+            self.frame.StatusText:Show()
+        else
+            self.frame.StatusText:Hide()
+        end
+    elseif snapshot.state == QueryState.TIMED_OUT then
+        self.frame.SubtitleText:SetText(zoneName)
+        self.frame.StatusText:SetText("Search timed out. Click Refresh to try again.")
+        self.frame.StatusText:Show()
+    end
+
+    self:UpdateRefreshButtonState()
+    if ns.DiscoveryManager:GetCooldownRemaining() > 0 then
+        self:EnsureCooldownTicker()
+    else
+        StopCooldownTicker()
+    end
+end
+
+function PlayerList:SyncWithWindowState(windowSnapshot, containerFrame)
+    if not self.frame then
+        return
+    end
+    local PanelState = ns.WindowStateMachine.PanelState
+    if windowSnapshot.windowState == PanelState.OPEN and windowSnapshot.playerListState == PanelState.OPEN and windowSnapshot.selectedInn then
+        self.currentInn = windowSnapshot.selectedInn
+        self.frame.TitleText:SetText(windowSnapshot.selectedInn.name)
+        self:AnchorToPin(windowSnapshot.selectedAnchor, containerFrame)
+        self.frame:Show()
+        self:RenderQuerySnapshot({
+            state = ns.QueryStateMachine.state,
+            innData = ns.QueryStateMachine.innData or windowSnapshot.selectedInn,
+            players = ns.QueryStateMachine.players,
+            fromCache = ns.QueryStateMachine.fromCache,
+            cooldownRemaining = ns.QueryStateMachine.cooldownRemaining,
+        })
+    else
+        StopCooldownTicker()
+        self.currentInn = nil
+        self.frame:Hide()
+    end
+end
+
+function PlayerList:OnInitialize()
+    ns.QueryStateMachine:Subscribe(function(snapshot)
+        PlayerList:RenderQuerySnapshot(snapshot)
+    end)
+end

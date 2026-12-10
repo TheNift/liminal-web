@@ -1,0 +1,46 @@
+local addonName, ns = ...
+
+BINDING_HEADER_LIMINALWEB = "Liminal Web"
+BINDING_NAME_LIMINALWEB_TOGGLE = "Toggle Liminal Web"
+
+ns.addonName = addonName
+ns.modules = {}
+ns.moduleOrder = {}
+ns.constants = {
+    SCROLL_ITEM_ID = 213548,
+    WORLD_MAP_ID = 947,
+    COSMIC_MAP_ID = 946,
+    EASTERN_KINGDOMS_MAP_ID = 1415,
+    KALIMDOR_MAP_ID = 1414,
+    ZEPHRAS_ISLE_MAP_ID = 2521,
+    HEARTHSTONE_TEXTURE = "Interface\\Icons\\INV_Misc_Rune_01",
+    SETTINGS_ICON_FALLBACK = "Interface\\Buttons\\UI-OptionsButton",
+    MAX_CHAT_LENGTH = 255,
+    WHO_THROTTLE_SECONDS = 6,
+    WHO_TIMEOUT_SECONDS = 10,
+    WHO_CACHE_TTL_SECONDS = 45,
+    INVITE_FALLBACK_TIMEOUT_SECONDS = 2.5,
+    BINDING_COMMAND = "LIMINALWEB_TOGGLE",
+}
+
+function ns:RegisterModule(moduleName, moduleTable)
+    local target = moduleTable or {}
+    if not self.modules[moduleName] then
+        table.insert(self.moduleOrder, moduleName)
+    end
+    self.modules[moduleName] = target
+    self[moduleName] = target
+    return target
+end
+
+function ns:GetModule(moduleName)
+    return self.modules[moduleName]
+end
+
+function ns:NormalizePlayerName(rawName)
+    if type(rawName) ~= "string" then
+        return ""
+    end
+    local shortName = rawName:match("^([^%-]+)")
+    return (shortName or rawName):lower()
+end

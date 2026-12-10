@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.version": "Lua 5.1",
+  "diagnostics.globals": [
+    "LiminalWebDB",
+    "LiminalWeb_ToggleFrame",
+    "LiminalWebMapCanvasMixin",
+    "LiminalWebHearthstonePinMixin",
+    "BINDING_HEADER_LIMINALWEB",
+    "BINDING_NAME_LIMINALWEB_TOGGLE",
+    "SLASH_LIMINALWEB1",
+    "SLASH_LIMINALWEB2",
+    "SlashCmdList"
+  ]
+}

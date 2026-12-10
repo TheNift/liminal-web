@@ -1,0 +1,395 @@
+local _, ns = ...
+
+local SettingsDrawer = ns:RegisterModule("SettingsDrawer")
+
+local DRAWER_WIDTH = 286
+local DRAWER_HEIGHT = 486
+
+local KeybindCaptureState = {
+    IDLE = "IDLE",
+    CAPTURING = "CAPTURING",
+}
+
+local MODIFIER_KEYS = {
+    LSHIFT = true,
+    RSHIFT = true,
+    LCTRL = true,
+    RCTRL = true,
+    LALT = true,
+    RALT = true,
+    LMETA = true,
+    RMETA = true,
+}
+
+SettingsDrawer.frame = nil
+SettingsDrawer.captureState = KeybindCaptureState.IDLE
+
+local function BuildModifiedKeyString(key)
+    local parts = {}
+    if IsAltKeyDown() then
+        table.insert(parts, "ALT")
+    end
+    if IsControlKeyDown() then
+        table.insert(parts, "CTRL")
+    end
+    if IsShiftKeyDown() then
+        table.insert(parts, "SHIFT")
+    end
+    table.insert(parts, key)
+    return table.concat(parts, "-")
+end
+
+local function CreateCheckbox(parent, label, tooltipText, yOffset, dbKey, onChanged)
+    local checkbox = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    checkbox:SetSize(24, 24)
+    checkbox:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, yOffset)
+
+    local text = checkbox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    text:SetPoint("LEFT", checkbox, "RIGHT", 4, 0)
+    text:SetText(label)
+    checkbox.LabelText = text
+
+    checkbox:SetScript("OnClick", function(self)
+        local checked = self:GetChecked() and true or false
+        ns.Database:Set(dbKey, checked)
+        if onChanged then
+            onChanged(checked)
+        end
+    end)
+
+    if tooltipText then
+        checkbox:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(label, 1, 0.82, 0)
+            GameTooltip:AddLine(tooltipText, 0.9, 0.9, 0.9, true)
+            GameTooltip:Show()
+        end)
+        checkbox:SetScript("OnLeave", function(self)
+            if GameTooltip:GetOwner() == self then
+                GameTooltip:Hide()
+            end
+        end)
+    end
+
+    return checkbox
+end
+
+function SettingsDrawer:SetKeybindCaptureState(nextState)
+    self.captureState = nextState
+    if not self.frame or not self.frame.KeybindButton then
+        return
+    end
+    local button = self.frame.KeybindButton
+    if nextState == KeybindCaptureState.CAPTURING then
+        button:SetText("Press a key... (Esc cancels)")
+        button:EnableKeyboard(true)
+        button:SetPropagateKeyboardInput(false)
+    else
+        button:EnableKeyboard(false)
+        self:RefreshKeybindLabel()
+    end
+end
+
+function SettingsDrawer:RefreshKeybindLabel()
+    if not self.frame or not self.frame.KeybindButton then
+        return
+    end
+    if self.captureState == KeybindCaptureState.CAPTURING then
+        return
+    end
+    local boundKey = GetBindingKey(ns.constants.BINDING_COMMAND)
+    self.frame.KeybindButton:SetText(boundKey or "Not Bound")
+end
+
+function SettingsDrawer:ApplyKeybind(newKey)
+    if InCombatLockdown() then
+        self:SetKeybindCaptureState(KeybindCaptureState.IDLE)
+        return
+    end
+    local existingPrimary, existingSecondary = GetBindingKey(ns.constants.BINDING_COMMAND)
+    if existingPrimary then
+        SetBinding(existingPrimary)
+    end
+    if existingSecondary then
+        SetBinding(existingSecondary)
+    end
+    if newKey and newKey ~= "" then
+        SetBinding(newKey, ns.constants.BINDING_COMMAND)
+    end
+    SaveBindings(GetCurrentBindingSet())
+    self:SetKeybindCaptureState(KeybindCaptureState.IDLE)
+end
+
+function SettingsDrawer:UpdateCharCount(text)
+    if not self.frame or not self.frame.CharCountText then
+        return
+    end
+    local length = #(text or "")
+    local limit = ns.constants.MAX_CHAT_LENGTH
+    self.frame.CharCountText:SetText(string.format("%d / %d", length, limit))
+    if length >= limit then
+        self.frame.CharCountText:SetTextColor(1, 0.3, 0.3)
+    else
+        self.frame.CharCountText:SetTextColor(0.7, 0.7, 0.7)
+    end
+end
+
+function SettingsDrawer:RefreshControls()
+    if not self.frame then
+        return
+    end
+    local preset = ns.Database:Get("presetWhisper") or ""
+    if self.frame.PresetEditBox:GetText() ~= preset then
+        self.frame.PresetEditBox:SetText(preset)
+    end
+    self:UpdateCharCount(preset)
+    self:RefreshKeybindLabel()
+
+    self.frame.MagesOnlyCheck:SetChecked(ns.Database:Get("magesOnly"))
+    self.frame.HideOpposingCheck:SetChecked(ns.Database:Get("hideOpposingFactionInns"))
+    self.frame.ExcludeSelfCheck:SetChecked(ns.Database:Get("excludeSelf"))
+    self.frame.ShowStatusCheck:SetChecked(ns.Database:Get("showStatusBadges"))
+
+    if self.frame.DefaultMapDropdown and self.frame.DefaultMapDropdown.Update then
+        self.frame.DefaultMapDropdown:Update()
+    end
+end
+
+function SettingsDrawer:Build(parentFrame)
+    if self.frame then
+        return self.frame
+    end
+
+    local frame = CreateFrame("Frame", "LiminalWebSettingsDrawer", parentFrame, "ButtonFrameTemplateNoPortrait")
+    frame:SetSize(DRAWER_WIDTH, DRAWER_HEIGHT)
+    frame:SetPoint("TOPLEFT", parentFrame, "TOPRIGHT", 4, 0)
+    frame:EnableMouse(true)
+    frame:SetClampedToScreen(true)
+    frame:Hide()
+
+    if ButtonFrameTemplate_HideButtonBar then
+        ButtonFrameTemplate_HideButtonBar(frame)
+    end
+
+    if frame.Inset then
+        frame.Inset:ClearAllPoints()
+        frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -26)
+        frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 6)
+    end
+
+    local titleText = (frame.TitleContainer and frame.TitleContainer.TitleText) or frame.TitleText
+    if titleText then
+        titleText:SetText("Settings")
+    end
+
+    if frame.CloseButton then
+        frame.CloseButton:SetScript("OnClick", function()
+            ns.WindowStateMachine:CloseSettings()
+        end)
+    end
+
+    local content = frame.Inset or frame
+
+    local presetHeading = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    presetHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -14)
+    presetHeading:SetText("Preset Whisper Message")
+
+    local charCount = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    charCount:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -15)
+    frame.CharCountText = charCount
+
+    local presetInputFrame = CreateFrame("ScrollFrame", "LiminalWebPresetInput", content, "InputScrollFrameTemplate")
+    presetInputFrame:SetSize(DRAWER_WIDTH - 42, 74)
+    presetInputFrame:SetPoint("TOPLEFT", presetHeading, "BOTTOMLEFT", 2, -6)
+    presetInputFrame.maxLetters = ns.constants.MAX_CHAT_LENGTH
+    presetInputFrame.instructions = "Enter whisper message..."
+    presetInputFrame.hideCharCount = true
+
+    local editBox = presetInputFrame.EditBox
+    editBox:SetWidth(DRAWER_WIDTH - 58)
+    editBox:SetMaxLetters(ns.constants.MAX_CHAT_LENGTH)
+    editBox:SetFontObject("ChatFontNormal")
+    editBox:SetScript("OnTextChanged", function(self, userInput)
+        local text = self:GetText() or ""
+        SettingsDrawer:UpdateCharCount(text)
+        if userInput then
+            ns.Database:Set("presetWhisper", text)
+        end
+    end)
+    editBox:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+    end)
+    frame.PresetEditBox = editBox
+
+    local placeholderHint = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    placeholderHint:SetPoint("TOPLEFT", presetInputFrame, "BOTTOMLEFT", 0, -6)
+    placeholderHint:SetWidth(DRAWER_WIDTH - 36)
+    placeholderHint:SetJustifyH("LEFT")
+    placeholderHint:SetTextColor(0.68, 0.68, 0.68)
+    placeholderHint:SetText("Tokens: {inn}, {zone}, {player}")
+
+    local keybindHeading = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    keybindHeading:SetPoint("TOPLEFT", placeholderHint, "BOTTOMLEFT", -2, -16)
+    keybindHeading:SetText("Window Keybind")
+
+    local keybindButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    keybindButton:SetSize(DRAWER_WIDTH - 42, 24)
+    keybindButton:SetPoint("TOPLEFT", keybindHeading, "BOTTOMLEFT", 0, -6)
+    keybindButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    keybindButton:SetScript("OnClick", function(_, buttonName)
+        if buttonName == "RightButton" then
+            SettingsDrawer:ApplyKeybind(nil)
+            return
+        end
+        if SettingsDrawer.captureState == KeybindCaptureState.CAPTURING then
+            SettingsDrawer:SetKeybindCaptureState(KeybindCaptureState.IDLE)
+        else
+            SettingsDrawer:SetKeybindCaptureState(KeybindCaptureState.CAPTURING)
+        end
+    end)
+    keybindButton:SetScript("OnKeyDown", function(_, key)
+        if SettingsDrawer.captureState ~= KeybindCaptureState.CAPTURING then
+            return
+        end
+        if key == "ESCAPE" then
+            SettingsDrawer:SetKeybindCaptureState(KeybindCaptureState.IDLE)
+            return
+        end
+        if MODIFIER_KEYS[key] then
+            return
+        end
+        SettingsDrawer:ApplyKeybind(BuildModifiedKeyString(key))
+    end)
+    keybindButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Window Keybind", 1, 0.82, 0)
+        GameTooltip:AddLine("Left-click to bind a key.", 0.9, 0.9, 0.9)
+        GameTooltip:AddLine("Right-click to clear the keybind.", 0.9, 0.9, 0.9)
+        GameTooltip:Show()
+    end)
+    keybindButton:SetScript("OnLeave", function(self)
+        if GameTooltip:GetOwner() == self then
+            GameTooltip:Hide()
+        end
+    end)
+    frame.KeybindButton = keybindButton
+
+    frame.MagesOnlyCheck = CreateCheckbox(
+        content,
+        "Mages Only",
+        "Limit player searches to Mages. Uncheck to include all classes (Scroll of Liminal Passage works on any resting party member).",
+        -196,
+        "magesOnly"
+    )
+
+    frame.HideOpposingCheck = CreateCheckbox(
+        content,
+        "Hide Opposing Faction Inns",
+        "Hide inns controlled exclusively by the opposing faction while keeping neutral hubs visible.",
+        -226,
+        "hideOpposingFactionInns",
+        function()
+            if ns.MainFrame and ns.MainFrame.mapCanvas then
+                ns.MainFrame.mapCanvas:RefreshHearthstonePins()
+            end
+        end
+    )
+
+    frame.ExcludeSelfCheck = CreateCheckbox(
+        content,
+        "Exclude Yourself",
+        "Filter your own character out of search results.",
+        -256,
+        "excludeSelf"
+    )
+
+    frame.ShowStatusCheck = CreateCheckbox(
+        content,
+        "Show Scroll & Rest Status",
+        "Display your Scroll of Liminal Passage count and resting indicator in the top bar.",
+        -286,
+        "showStatusBadges",
+        function()
+            if ns.MainFrame then
+                ns.MainFrame:UpdateStatusBadges()
+            end
+        end
+    )
+
+    local mapModeHeading = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    mapModeHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -326)
+    mapModeHeading:SetText("Default Map View")
+
+    local mapModeLabels = {
+        [ns.Database.DefaultMapMode.REMEMBER_LAST] = "Remember Last Map",
+        [ns.Database.DefaultMapMode.WORLD] = "World (Azeroth)",
+        [ns.Database.DefaultMapMode.CURRENT_CONTINENT] = "Current Continent",
+    }
+
+    local mapModeOrder = {
+        ns.Database.DefaultMapMode.REMEMBER_LAST,
+        ns.Database.DefaultMapMode.WORLD,
+        ns.Database.DefaultMapMode.CURRENT_CONTINENT,
+    }
+
+    local dropdown = CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate")
+    dropdown:SetWidth(DRAWER_WIDTH - 42)
+    dropdown:SetPoint("TOPLEFT", mapModeHeading, "BOTTOMLEFT", 0, -6)
+    dropdown:SetupMenu(function(_, rootDescription)
+        for _, modeKey in ipairs(mapModeOrder) do
+            rootDescription:CreateRadio(
+                mapModeLabels[modeKey],
+                function()
+                    return ns.Database:Get("defaultMapMode") == modeKey
+                end,
+                function()
+                    ns.Database:Set("defaultMapMode", modeKey)
+                end
+            )
+        end
+    end)
+    frame.DefaultMapDropdown = dropdown
+
+    local resetButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
+    resetButton:SetSize(DRAWER_WIDTH - 42, 24)
+    resetButton:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", 14, 14)
+    resetButton:SetText("Reset Defaults")
+    resetButton:SetScript("OnClick", function()
+        ns.Database:ResetDefaults()
+        SettingsDrawer:RefreshControls()
+        if ns.MainFrame then
+            if ns.MainFrame.mapCanvas then
+                ns.MainFrame.mapCanvas:RefreshHearthstonePins()
+            end
+            ns.MainFrame:UpdateStatusBadges()
+        end
+    end)
+
+    frame:SetScript("OnHide", function()
+        SettingsDrawer:SetKeybindCaptureState(KeybindCaptureState.IDLE)
+    end)
+
+    self.frame = frame
+    self:RefreshControls()
+    return frame
+end
+
+function SettingsDrawer:SyncWithWindowState(windowSnapshot)
+    if not self.frame then
+        return
+    end
+    local PanelState = ns.WindowStateMachine.PanelState
+    if windowSnapshot.windowState == PanelState.OPEN and windowSnapshot.settingsState == PanelState.OPEN then
+        self:RefreshControls()
+        self.frame:Show()
+    else
+        self:SetKeybindCaptureState(KeybindCaptureState.IDLE)
+        self.frame:Hide()
+    end
+end
+
+function SettingsDrawer:OnInitialize()
+    ns.Events:RegisterEvent("UPDATE_BINDINGS", function()
+        SettingsDrawer:RefreshKeybindLabel()
+    end)
+end
