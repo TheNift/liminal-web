@@ -160,20 +160,26 @@ function SettingsDrawer:Build(parentFrame)
         return self.frame
     end
 
-    local frame = CreateFrame("Frame", "LiminalWebSettingsDrawer", parentFrame, "ButtonFrameTemplateNoPortrait")
+    local frame = CreateFrame("Frame", "LiminalWebSettingsDrawer", parentFrame, "ButtonFrameTemplate")
     frame:SetSize(DRAWER_WIDTH, DRAWER_HEIGHT)
     frame:SetPoint("TOPLEFT", parentFrame, "TOPRIGHT", 4, 0)
     frame:EnableMouse(true)
     frame:SetClampedToScreen(true)
     frame:Hide()
 
+    if ButtonFrameTemplate_HidePortrait then
+        ButtonFrameTemplate_HidePortrait(frame)
+    end
     if ButtonFrameTemplate_HideButtonBar then
         ButtonFrameTemplate_HideButtonBar(frame)
+    end
+    if ButtonFrameTemplate_HideAttic then
+        ButtonFrameTemplate_HideAttic(frame)
     end
 
     if frame.Inset then
         frame.Inset:ClearAllPoints()
-        frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -26)
+        frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -26)
         frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 6)
     end
 
@@ -204,12 +210,19 @@ function SettingsDrawer:Build(parentFrame)
     presetInputFrame.maxLetters = ns.constants.MAX_CHAT_LENGTH
     presetInputFrame.instructions = "Enter whisper message..."
     presetInputFrame.hideCharCount = true
+    if presetInputFrame.CharCount then
+        presetInputFrame.CharCount:Hide()
+    end
 
     local editBox = presetInputFrame.EditBox
+    if editBox.Instructions then
+        editBox.Instructions:SetText("Enter whisper message...")
+    end
     editBox:SetWidth(DRAWER_WIDTH - 58)
     editBox:SetMaxLetters(ns.constants.MAX_CHAT_LENGTH)
     editBox:SetFontObject("ChatFontNormal")
-    editBox:SetScript("OnTextChanged", function(self, userInput)
+    editBox:SetAutoFocus(false)
+    editBox:HookScript("OnTextChanged", function(self, userInput)
         local text = self:GetText() or ""
         SettingsDrawer:UpdateCharCount(text)
         if userInput then

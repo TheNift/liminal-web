@@ -1,5 +1,9 @@
 local _, ns = ...
 
+if not MapCanvasPinMixin then
+    ns:EnsureBlizzardAddonLoaded("Blizzard_MapCanvas")
+end
+
 LiminalWebHearthstonePinMixin = CreateFromMixins(MapCanvasPinMixin)
 
 local FACTION_RING_COLORS = {

@@ -23,6 +23,18 @@ ns.constants = {
     BINDING_COMMAND = "LIMINALWEB_TOGGLE",
 }
 
+function ns:EnsureBlizzardAddonLoaded(targetAddonName)
+    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.LoadAddOn then
+        if not C_AddOns.IsAddOnLoaded(targetAddonName) then
+            C_AddOns.LoadAddOn(targetAddonName)
+        end
+    elseif IsAddOnLoaded and LoadAddOn then
+        if not IsAddOnLoaded(targetAddonName) then
+            LoadAddOn(targetAddonName)
+        end
+    end
+end
+
 function ns:RegisterModule(moduleName, moduleTable)
     local target = moduleTable or {}
     if not self.modules[moduleName] then

@@ -5,8 +5,6 @@
 ## Author: Nift
 ## Version: @project-version@
 ## IconTexture: Interface\Icons\INV_Misc_Rune_01
-## Dependencies: Blizzard_MapCanvas
-## OptionalDeps: Blizzard_SharedMapDataProviders
 ## SavedVariables: LiminalWebDB
 ## Category-enUS: Interface Enhancements
 ## X-Curse-Project-ID: 1864557

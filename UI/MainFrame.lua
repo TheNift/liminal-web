@@ -122,21 +122,28 @@ function MainFrame:Build()
         return self.frame
     end
 
-    local frame = CreateFrame("Frame", "LiminalWebFrame", UIParent, "ButtonFrameTemplateNoPortrait")
+    local frame = CreateFrame("Frame", "LiminalWebFrame", UIParent, "ButtonFrameTemplate")
     frame:SetSize(WINDOW_WIDTH, WINDOW_HEIGHT)
+    frame:SetToplevel(true)
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:SetClampedToScreen(true)
     frame:RegisterForDrag("LeftButton")
     frame:Hide()
 
+    if ButtonFrameTemplate_HidePortrait then
+        ButtonFrameTemplate_HidePortrait(frame)
+    end
     if ButtonFrameTemplate_HideButtonBar then
         ButtonFrameTemplate_HideButtonBar(frame)
+    end
+    if ButtonFrameTemplate_HideAttic then
+        ButtonFrameTemplate_HideAttic(frame)
     end
 
     if frame.Inset then
         frame.Inset:ClearAllPoints()
-        frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -26)
+        frame.Inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -26)
         frame.Inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 6)
     end
 
@@ -154,10 +161,11 @@ function MainFrame:Build()
         frame.MapLocationText = mapLocationText
     end
 
-    local settingsButton = CreateFrame("Button", nil, frame)
+    local settingsButton = CreateFrame("Button", nil, titleContainer)
     settingsButton:SetSize(20, 20)
     if frame.CloseButton then
         settingsButton:SetPoint("RIGHT", frame.CloseButton, "LEFT", -4, 0)
+        settingsButton:SetFrameLevel(math.max(titleContainer:GetFrameLevel(), frame.CloseButton:GetFrameLevel()) + 1)
     else
         settingsButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -4)
     end
@@ -207,6 +215,7 @@ function MainFrame:Build()
     local mapCanvas = CreateFrame("Frame", "LiminalWebMapCanvas", mapHost, "LiminalWebMapCanvasTemplate")
     mapCanvas:SetPoint("TOPLEFT", mapHost, "TOPLEFT", 2, -2)
     mapCanvas:SetPoint("BOTTOMRIGHT", mapHost, "BOTTOMRIGHT", -2, 2)
+    mapCanvas:Show()
 
     self.frame = frame
     self.mapCanvas = mapCanvas
@@ -228,8 +237,9 @@ function MainFrame:SyncWithWindowState(snapshot)
     if snapshot.windowState == PanelState.OPEN then
         if not self.frame:IsShown() then
             local initialMapID = ResolveInitialMapID()
-            self.frame:Show()
             self.mapCanvas:SetMapID(initialMapID)
+            self.mapCanvas:Show()
+            self.frame:Show()
             if self.mapCanvas.OnFrameSizeChanged then
                 self.mapCanvas:OnFrameSizeChanged()
             end

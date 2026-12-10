@@ -1,5 +1,9 @@
 local _, ns = ...
 
+if not MapCanvasMixin then
+    ns:EnsureBlizzardAddonLoaded("Blizzard_MapCanvas")
+end
+
 LiminalWebMapCanvasMixin = CreateFromMixins(MapCanvasMixin)
 
 function LiminalWebMapCanvasMixin:OnLoad()
@@ -9,6 +13,9 @@ function LiminalWebMapCanvasMixin:OnLoad()
     self:SetShouldNavigateOnClick(true)
     self:SetShouldZoomInstantly(true)
 
+    if not MapExplorationDataProviderMixin or not MapHighlightDataProviderMixin then
+        ns:EnsureBlizzardAddonLoaded("Blizzard_SharedMapDataProviders")
+    end
     if MapExplorationDataProviderMixin then
         self:AddDataProvider(CreateFromMixins(MapExplorationDataProviderMixin))
     end
