@@ -3,8 +3,8 @@ local _, ns = ...
 local SettingsDrawer = ns:RegisterModule("SettingsDrawer")
 
 local DRAWER_WIDTH = 286
-local DRAWER_HEIGHT_INSTALLED = 530
-local DRAWER_HEIGHT_WITH_LINK = 578
+local DRAWER_HEIGHT_INSTALLED = 524
+local DRAWER_HEIGHT_WITH_LINK = 572
 local SHARED_SCROLLS_URL = "https://www.curseforge.com/wow/addons/libsharedscrollsnetwork"
 
 local KeybindCaptureState = {
@@ -52,7 +52,7 @@ end
 
 local function CreateCheckbox(parent, label, tooltipText, yOffset, dbKey, onChanged)
     local checkbox = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    checkbox:SetSize(24, 24)
+    checkbox:SetSize(22, 22)
     checkbox:SetPoint("TOPLEFT", parent, "TOPLEFT", 14, yOffset)
 
     local text = checkbox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -240,6 +240,8 @@ function SettingsDrawer:RefreshControls()
     self.frame.HideOpposingCheck:SetChecked(ns.Database:Get("hideOpposingFactionInns"))
     self.frame.ShowStatusCheck:SetChecked(ns.Database:Get("showStatusBadges"))
     self.frame.ShowMinimapCheck:SetChecked(ns.Database:Get("showMinimapButton"))
+    self.frame.ShowContinentShortcutsCheck:SetChecked(ns.Database:Get("showContinentShortcuts"))
+    self.frame.ShowFavoritesCheck:SetChecked(ns.Database:Get("showFavoritesPanel"))
 
     local sharedAvailable = ns.SharedScrollsProvider ~= nil and ns.SharedScrollsProvider:IsAvailable()
     self.frame.HostSharedNetworkCheck:SetChecked(ns.Database:Get("hostOnSharedNetwork"))
@@ -299,16 +301,16 @@ function SettingsDrawer:Build(parentFrame)
     local content = frame.Inset or frame
 
     local presetHeading = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    presetHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -12)
+    presetHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -10)
     presetHeading:SetText("Preset Whisper Message")
 
     local charCount = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    charCount:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -13)
+    charCount:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -11)
     frame.CharCountText = charCount
 
     local presetInputFrame = CreateFrame("ScrollFrame", "LiminalWebPresetInput", content, "InputScrollFrameTemplate")
-    presetInputFrame:SetSize(DRAWER_WIDTH - 42, 56)
-    presetInputFrame:SetPoint("TOPLEFT", presetHeading, "BOTTOMLEFT", 2, -5)
+    presetInputFrame:SetSize(DRAWER_WIDTH - 42, 48)
+    presetInputFrame:SetPoint("TOPLEFT", presetHeading, "BOTTOMLEFT", 2, -4)
     presetInputFrame.maxLetters = ns.constants.MAX_CHAT_LENGTH
     presetInputFrame.instructions = "Enter whisper message..."
     presetInputFrame.hideCharCount = true
@@ -337,7 +339,7 @@ function SettingsDrawer:Build(parentFrame)
     frame.PresetEditBox = editBox
 
     local placeholderHint = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    placeholderHint:SetPoint("TOPLEFT", presetInputFrame, "BOTTOMLEFT", 0, -5)
+    placeholderHint:SetPoint("TOPLEFT", presetInputFrame, "BOTTOMLEFT", 0, -4)
     placeholderHint:SetWidth(DRAWER_WIDTH - 36)
     placeholderHint:SetJustifyH("LEFT")
     placeholderHint:SetTextColor(0.68, 0.68, 0.68)
@@ -347,7 +349,7 @@ function SettingsDrawer:Build(parentFrame)
         content,
         "Auto Thank You Whisper",
         "Automatically whisper a thank you message after teleporting via a Liminal Web trip.",
-        -111,
+        -97,
         "autoThankYouEnabled",
         function()
             SettingsDrawer:RefreshThankYouInputAlpha()
@@ -355,12 +357,12 @@ function SettingsDrawer:Build(parentFrame)
     )
 
     local thankYouCharCount = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    thankYouCharCount:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -116)
+    thankYouCharCount:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -102)
     frame.ThankYouCharCountText = thankYouCharCount
 
     local thankYouInputFrame = CreateFrame("ScrollFrame", "LiminalWebThankYouInput", content, "InputScrollFrameTemplate")
-    thankYouInputFrame:SetSize(DRAWER_WIDTH - 42, 36)
-    thankYouInputFrame:SetPoint("TOPLEFT", content, "TOPLEFT", 16, -138)
+    thankYouInputFrame:SetSize(DRAWER_WIDTH - 42, 34)
+    thankYouInputFrame:SetPoint("TOPLEFT", content, "TOPLEFT", 16, -121)
     thankYouInputFrame.maxLetters = ns.constants.MAX_CHAT_LENGTH
     thankYouInputFrame.instructions = "Enter thank you message..."
     thankYouInputFrame.hideCharCount = true
@@ -390,12 +392,12 @@ function SettingsDrawer:Build(parentFrame)
     frame.ThankYouEditBox = thankYouEditBox
 
     local keybindHeading = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    keybindHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -184)
+    keybindHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -163)
     keybindHeading:SetText("Window Keybind")
 
     local keybindButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
-    keybindButton:SetSize(DRAWER_WIDTH - 42, 24)
-    keybindButton:SetPoint("TOPLEFT", keybindHeading, "BOTTOMLEFT", 0, -5)
+    keybindButton:SetSize(DRAWER_WIDTH - 42, 22)
+    keybindButton:SetPoint("TOPLEFT", keybindHeading, "BOTTOMLEFT", 0, -4)
     keybindButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     keybindButton:SetScript("OnClick", function(_, buttonName)
         if buttonName == "RightButton" then
@@ -439,7 +441,7 @@ function SettingsDrawer:Build(parentFrame)
         content,
         "Mages Only",
         "Limit player searches to Mages. Uncheck to include all classes (Scroll of Liminal Passage works on any resting party member).",
-        -234,
+        -209,
         "magesOnly"
     )
 
@@ -447,7 +449,7 @@ function SettingsDrawer:Build(parentFrame)
         content,
         "Hide Opposing Faction Inns",
         "Hide inns controlled exclusively by the opposing faction while keeping neutral hubs visible.",
-        -260,
+        -232,
         "hideOpposingFactionInns",
         function()
             if ns.MainFrame and ns.MainFrame.mapCanvas then
@@ -460,7 +462,7 @@ function SettingsDrawer:Build(parentFrame)
         content,
         "Show Scroll & Rest Status",
         "Display your Scroll of Liminal Passage count and resting indicator in the top bar.",
-        -286,
+        -255,
         "showStatusBadges",
         function()
             if ns.MainFrame then
@@ -473,7 +475,7 @@ function SettingsDrawer:Build(parentFrame)
         content,
         "Show Minimap Button",
         "Display the Liminal Web hearthstone button on the minimap edge.",
-        -312,
+        -278,
         "showMinimapButton",
         function()
             if ns.MinimapButton then
@@ -482,11 +484,37 @@ function SettingsDrawer:Build(parentFrame)
         end
     )
 
+    frame.ShowContinentShortcutsCheck = CreateCheckbox(
+        content,
+        "Show Quick Travel Buttons",
+        "Display the continent shortcut buttons along the bottom of the map canvas.",
+        -301,
+        "showContinentShortcuts",
+        function()
+            if ns.MainFrame and ns.MainFrame.mapCanvas then
+                ns.MainFrame.mapCanvas:RefreshContinentShortcutsVisibility()
+            end
+        end
+    )
+
+    frame.ShowFavoritesCheck = CreateCheckbox(
+        content,
+        "Show Favorites",
+        "Display the Favorites panel on the left when you have favorited inns (right-click map pins to favorite).",
+        -324,
+        "showFavoritesPanel",
+        function()
+            if ns.FavoritesPanel then
+                ns.FavoritesPanel:RefreshRows()
+            end
+        end
+    )
+
     local hostSharedCheck = CreateCheckbox(
         content,
         "Host on Shared Scrolls Network",
         nil,
-        -338,
+        -347,
         "hostOnSharedNetwork",
         function(checked)
             if ns.SharedScrollsProvider then
@@ -523,7 +551,7 @@ function SettingsDrawer:Build(parentFrame)
     frame.HostSharedNetworkCheck = hostSharedCheck
 
     local mapModeHeading = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    mapModeHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -372)
+    mapModeHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -377)
     mapModeHeading:SetText("Default Map View")
 
     local mapModeLabels = {
@@ -540,7 +568,7 @@ function SettingsDrawer:Build(parentFrame)
 
     local dropdown = CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate")
     dropdown:SetWidth(DRAWER_WIDTH - 42)
-    dropdown:SetPoint("TOPLEFT", mapModeHeading, "BOTTOMLEFT", 0, -5)
+    dropdown:SetPoint("TOPLEFT", mapModeHeading, "BOTTOMLEFT", 0, -4)
     dropdown:SetupMenu(function(_, rootDescription)
         for _, modeKey in ipairs(mapModeOrder) do
             rootDescription:CreateRadio(
@@ -557,8 +585,8 @@ function SettingsDrawer:Build(parentFrame)
     frame.DefaultMapDropdown = dropdown
 
     local resetButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
-    resetButton:SetSize(DRAWER_WIDTH - 42, 24)
-    resetButton:SetPoint("TOPLEFT", dropdown, "BOTTOMLEFT", 0, -10)
+    resetButton:SetSize(DRAWER_WIDTH - 42, 22)
+    resetButton:SetPoint("TOPLEFT", dropdown, "BOTTOMLEFT", 0, -9)
     resetButton:SetText("Reset Defaults")
     resetButton:SetScript("OnClick", function()
         ns.Database:ResetDefaults()
@@ -569,9 +597,13 @@ function SettingsDrawer:Build(parentFrame)
         if ns.MinimapButton then
             ns.MinimapButton:RefreshVisibility()
         end
+        if ns.FavoritesPanel then
+            ns.FavoritesPanel:RefreshRows()
+        end
         if ns.MainFrame then
             if ns.MainFrame.mapCanvas then
                 ns.MainFrame.mapCanvas:RefreshHearthstonePins()
+                ns.MainFrame.mapCanvas:RefreshContinentShortcutsVisibility()
             end
             ns.MainFrame:UpdateStatusBadges()
         end
@@ -580,18 +612,18 @@ function SettingsDrawer:Build(parentFrame)
     local sharedLibDivider = content:CreateTexture(nil, "ARTWORK")
     sharedLibDivider:SetColorTexture(0.45, 0.40, 0.30, 0.6)
     sharedLibDivider:SetHeight(1)
-    sharedLibDivider:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -460)
-    sharedLibDivider:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -460)
+    sharedLibDivider:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -458)
+    sharedLibDivider:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -458)
 
     local sharedLibStatusText = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    sharedLibStatusText:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -470)
+    sharedLibStatusText:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -467)
     sharedLibStatusText:SetPoint("RIGHT", content, "RIGHT", -14, 0)
     sharedLibStatusText:SetJustifyH("LEFT")
     frame.SharedLibStatusText = sharedLibStatusText
 
     local sharedLibLinkBox = CreateFrame("EditBox", nil, content, "InputBoxTemplate")
     sharedLibLinkBox:SetSize(DRAWER_WIDTH - 48, 22)
-    sharedLibLinkBox:SetPoint("TOPLEFT", sharedLibStatusText, "BOTTOMLEFT", 5, -6)
+    sharedLibLinkBox:SetPoint("TOPLEFT", sharedLibStatusText, "BOTTOMLEFT", 5, -5)
     sharedLibLinkBox:SetAutoFocus(false)
     sharedLibLinkBox:SetFontObject("GameFontHighlightSmall")
     sharedLibLinkBox:SetText(SHARED_SCROLLS_URL)

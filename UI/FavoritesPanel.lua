@@ -389,9 +389,11 @@ function FavoritesPanel:RefreshRows()
     self.activeInns = inns
 
     local PanelState = ns.WindowStateMachine.PanelState
-    local shouldShow = ns.WindowStateMachine.windowState == PanelState.OPEN and #inns > 0
+    local isPanelEnabled = ns.Database and ns.Database:Get("showFavoritesPanel") == true
+    local shouldShow = ns.WindowStateMachine.windowState == PanelState.OPEN and isPanelEnabled and #inns > 0
     if not shouldShow then
         if self.frame:IsShown() then
+            ClosePlayerListIfAnchoredToFavorites()
             HideOwnedTooltip(self.frame)
             self.frame:Hide()
         end
@@ -570,7 +572,7 @@ end
 
 function FavoritesPanel:OnInitialize()
     ns.Database:RegisterChangeListener(function(key)
-        if key == "favoriteInnIDs" or key == "*" then
+        if key == "favoriteInnIDs" or key == "showFavoritesPanel" or key == "*" then
             FavoritesPanel:RefreshRows()
         end
     end)

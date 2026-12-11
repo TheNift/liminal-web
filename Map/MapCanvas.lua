@@ -16,8 +16,7 @@ local CONTINENT_BUTTONS = {
 local CONTINENT_BUTTON_WIDTH = 118
 local CONTINENT_BUTTON_HEIGHT = 22
 local CONTINENT_BUTTON_SPACING = 4
-local CONTINENT_CONTAINER_MARGIN_X = 10
-local CONTINENT_CONTAINER_MARGIN_Y = -10
+local CONTINENT_CONTAINER_BOTTOM_MARGIN = 10
 
 local function ResolveHighlightedShortcutMapID(mapID)
     if not mapID then
@@ -52,10 +51,10 @@ local function ResolveHighlightedShortcutMapID(mapID)
     return nil
 end
 
-local function CreateContinentShortcutButton(parent, entry, yOffset, mapCanvas)
+local function CreateContinentShortcutButton(parent, entry, xOffset, mapCanvas)
     local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
     button:SetSize(CONTINENT_BUTTON_WIDTH, CONTINENT_BUTTON_HEIGHT)
-    button:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, yOffset)
+    button:SetPoint("LEFT", parent, "LEFT", xOffset, 0)
     button:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -93,22 +92,33 @@ function LiminalWebMapCanvasMixin:BuildContinentShortcuts()
         return
     end
     local host = self.BorderFrame or self
+    local totalWidth = #CONTINENT_BUTTONS * CONTINENT_BUTTON_WIDTH
+        + (#CONTINENT_BUTTONS - 1) * CONTINENT_BUTTON_SPACING
     local container = CreateFrame("Frame", nil, host)
-    container:SetSize(
-        CONTINENT_BUTTON_WIDTH,
-        #CONTINENT_BUTTONS * CONTINENT_BUTTON_HEIGHT + (#CONTINENT_BUTTONS - 1) * CONTINENT_BUTTON_SPACING
-    )
-    container:SetPoint("TOPLEFT", self, "TOPLEFT", CONTINENT_CONTAINER_MARGIN_X, CONTINENT_CONTAINER_MARGIN_Y)
+    container:SetSize(totalWidth, CONTINENT_BUTTON_HEIGHT)
+    container:SetPoint("BOTTOM", self, "BOTTOM", 0, CONTINENT_CONTAINER_BOTTOM_MARGIN)
     container:SetFrameLevel(math.max(host:GetFrameLevel(), self:GetFrameLevel()) + 25)
 
     self.continentButtons = {}
     for index, entry in ipairs(CONTINENT_BUTTONS) do
-        local yOffset = -((index - 1) * (CONTINENT_BUTTON_HEIGHT + CONTINENT_BUTTON_SPACING))
-        local button = CreateContinentShortcutButton(container, entry, yOffset, self)
+        local xOffset = (index - 1) * (CONTINENT_BUTTON_WIDTH + CONTINENT_BUTTON_SPACING)
+        local button = CreateContinentShortcutButton(container, entry, xOffset, self)
         table.insert(self.continentButtons, button)
     end
 
     self.continentShortcutContainer = container
+    self:RefreshContinentShortcutsVisibility()
+end
+
+function LiminalWebMapCanvasMixin:RefreshContinentShortcutsVisibility()
+    if not self.continentShortcutContainer then
+        return
+    end
+    if ns.Database and ns.Database:Get("showContinentShortcuts") then
+        self.continentShortcutContainer:Show()
+    else
+        self.continentShortcutContainer:Hide()
+    end
 end
 
 function LiminalWebMapCanvasMixin:UpdateContinentShortcutHighlights(mapID)
@@ -130,6 +140,29 @@ function LiminalWebMapCanvasMixin:UpdateContinentShortcutHighlights(mapID)
     end
 end
 
+function LiminalWebMapCanvasMixin:SetHoveredPin(pin)
+    self.hoveredPin = pin
+    self:SetShouldNavigateOnClick(false)
+end
+
+function LiminalWebMapCanvasMixin:ClearHoveredPin(pin)
+    if pin == nil or self.hoveredPin == pin then
+        self.hoveredPin = nil
+        self:SetShouldNavigateOnClick(true)
+    end
+end
+
+function LiminalWebMapCanvasMixin:NavigateToParentMap()
+    if self.hoveredPin then
+        return
+    end
+    if MapCanvasMixin.NavigateToParentMap then
+        MapCanvasMixin.NavigateToParentMap(self)
+    else
+        self:NavigateUp()
+    end
+end
+
 function LiminalWebMapCanvasMixin:OnLoad()
     MapCanvasMixin.OnLoad(self)
 
@@ -141,6 +174,7 @@ function LiminalWebMapCanvasMixin:OnLoad()
         levelsManager:AddFrameLevel("PIN_FRAME_LEVEL_PLAYER_ARROW")
     end
 
+    self.hoveredPin = nil
     self:SetShouldZoomInOnClick(false)
     self:SetShouldPanOnClick(false)
     self:SetShouldNavigateOnClick(true)
@@ -165,9 +199,14 @@ function LiminalWebMapCanvasMixin:OnLoad()
     end
 
     self:BuildContinentShortcuts()
+
+    self:HookScript("OnHide", function(canvas)
+        canvas:ClearHoveredPin(nil)
+    end)
 end
 
 function LiminalWebMapCanvasMixin:SetMapID(mapID)
+    self:ClearHoveredPin(nil)
     local resolvedMapID = mapID or ns.constants.WORLD_MAP_ID
     if resolvedMapID == ns.constants.COSMIC_MAP_ID then
         resolvedMapID = ns.constants.WORLD_MAP_ID
@@ -194,6 +233,9 @@ function LiminalWebMapCanvasMixin:SetMapID(mapID)
 end
 
 function LiminalWebMapCanvasMixin:NavigateUp()
+    if self.hoveredPin then
+        return
+    end
     local currentMapID = self:GetMapID()
     if not currentMapID or currentMapID == ns.constants.WORLD_MAP_ID then
         return
