@@ -73,6 +73,10 @@ local function DisablePinPassThrough(pin)
     end
 end
 
+function LiminalWebHearthstonePinMixin:ShouldMouseButtonBePassthrough()
+    return false
+end
+
 function LiminalWebHearthstonePinMixin:OnLoad()
     self:UseFrameLevelType("PIN_FRAME_LEVEL_AREA_POI")
     self:SetScalingLimits(1, 0.85, 1.35)
@@ -82,6 +86,7 @@ end
 
 function LiminalWebHearthstonePinMixin:OnAcquired(innData, normalizedX, normalizedY)
     self.innData = innData
+    self.pressedButton = nil
     self:SetPosition(normalizedX, normalizedY)
     DisablePinPassThrough(self)
     self:SetScript("OnMouseDown", self.OnMouseDown)
@@ -101,6 +106,7 @@ function LiminalWebHearthstonePinMixin:OnReleased()
     end
     MapCanvasPinMixin.OnReleased(self)
     self.innData = nil
+    self.pressedButton = nil
     if GameTooltip:GetOwner() == self then
         GameTooltip:Hide()
     end
@@ -159,8 +165,9 @@ function LiminalWebHearthstonePinMixin:OnMouseLeave()
     end
 end
 
-function LiminalWebHearthstonePinMixin:OnMouseDownOnMouseDown(button)
-    if buttonbutton == "RightButton"== "RightButton" then
+function LiminalWebHearthstonePinMixin:OnMouseDown(button)
+    self.pressedButton = button
+    if button == "RightButton" then
         return
     end
     if MapCanvasPinMixin.OnMouseDown then
@@ -169,8 +176,11 @@ function LiminalWebHearthstonePinMixin:OnMouseDownOnMouseDown(button)
 end
 
 function LiminalWebHearthstonePinMixin:OnMouseUp(button, upInside)
+    local isInside = upInside == true or (upInside == nil and self:IsMouseOver())
+    local wasPressed = self.pressedButton == button
+    self.pressedButton = nil
     if button == "RightButton" then
-        if upInside and self.innData then
+        if isInside and wasPressed and self.innData then
             ns.Database:ToggleFavoriteInn(self.innData.id)
             if GameTooltip:GetOwner() == self then
                 self:PopulateTooltip()
@@ -178,25 +188,9 @@ function LiminalWebHearthstonePinMixin:OnMouseUp(button, upInside)
         end
         return
     end
-    if MapCanvasPinMixin.OnMouseUp then
-        MapCanvasPinMixin.OnMouseUp(self, button, upInside)
-    end
-end
-
-function LiminalWebHearthstonePinMixin:OnMouseClickAction(button)
-    if button == "LeftButton" and self.innData then
-    if MapCanvasPinMixin.OnMouseDown then
-        MapCanvasPinMixin.OnMouseDown(self, button)
-    end
-end
-
-function LiminalWebHearthstonePinMixin:OnMouseUp(button, upInside)
-    if button == "RightButton" then
-        if upInside and self.innData then
-            ns.Database:ToggleFavoriteInn(self.innData.id)
-            if GameTooltip:GetOwner() == self then
-                self:PopulateTooltip()
-            end
+    if button == "LeftButton" then
+        if isInside and wasPressed then
+            self:OnMouseClickAction(button)
         end
         return
     end
