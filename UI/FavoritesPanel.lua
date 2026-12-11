@@ -13,7 +13,7 @@ local MenuState = {
 }
 
 local PANEL_WIDTH = 204
-local MIN_PANEL_HEIGHT = 82
+local MIN_PANEL_HEIGHT = 104
 local MAX_PANEL_HEIGHT = 516
 local HEADER_CHROME_HEIGHT = 38
 local BOTTOM_PADDING = 10
