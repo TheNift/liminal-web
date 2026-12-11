@@ -277,7 +277,7 @@ function QuickTeleportPrompt:Evaluate()
         if not self.frame then
             self:Build()
         end
-        self.teleportButton:SetAttribute("macrotext", string.format("/use [@%s,exists] item:%d", arrangedMember.unit, ns.constants.SCROLL_ITEM_ID))
+        self.teleportButton:SetAttribute("macrotext", ns:BuildTeleportMacroText(arrangedMember.unit))
         self:UpdateButtonAppearance(arrangedMember)
         self.state = PromptState.SHOWN
         self.frame:Show()

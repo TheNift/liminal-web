@@ -214,7 +214,7 @@ function PartyTeleportButton:EnsureSecureAttributes()
         self.directButton:RegisterForClicks("LeftButtonUp")
         self.directButton:SetAttribute("useOnKeyDown", false)
         self.directButton:SetAttribute("type", "macro")
-        self.directButton:SetAttribute("macrotext", string.format("/use [@party1,exists] item:%d", ns.constants.SCROLL_ITEM_ID))
+        self.directButton:SetAttribute("macrotext", ns:BuildTeleportMacroText("party1"))
     end
 
     for slotIndex = 1, MAX_PARTY_SLOTS do
@@ -223,7 +223,7 @@ function PartyTeleportButton:EnsureSecureAttributes()
             row:RegisterForClicks("LeftButtonUp")
             row:SetAttribute("useOnKeyDown", false)
             row:SetAttribute("type", "macro")
-            row:SetAttribute("macrotext", string.format("/use [@party%d,exists] item:%d", slotIndex, ns.constants.SCROLL_ITEM_ID))
+            row:SetAttribute("macrotext", ns:BuildTeleportMacroText("party" .. tostring(slotIndex)))
         end
     end
 
@@ -393,7 +393,7 @@ function PartyTeleportButton:UpdateState()
         self:ClosePicker()
         local soleMember = members[1]
         if soleMember and soleMember.unit then
-            self.directButton:SetAttribute("macrotext", string.format("/use [@%s,exists] item:%d", soleMember.unit, ns.constants.SCROLL_ITEM_ID))
+            self.directButton:SetAttribute("macrotext", ns:BuildTeleportMacroText(soleMember.unit))
         end
         self.pickerTriggerButton:Hide()
         self.directButton:Show()

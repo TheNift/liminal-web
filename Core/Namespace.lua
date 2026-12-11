@@ -73,3 +73,13 @@ function ns:NormalizePlayerName(rawName)
     local shortName = rawName:match("^([^%-]+)")
     return (shortName or rawName):lower()
 end
+
+function ns:BuildTeleportMacroText(unitToken)
+    return string.format(
+        "/target [@%s,exists] %s\n/use [@%s,exists] item:%d",
+        unitToken,
+        unitToken,
+        unitToken,
+        self.constants.SCROLL_ITEM_ID
+    )
+end
