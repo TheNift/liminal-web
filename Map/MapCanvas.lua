@@ -16,7 +16,7 @@ local CONTINENT_BUTTONS = {
 local CONTINENT_BUTTON_WIDTH = 118
 local CONTINENT_BUTTON_HEIGHT = 22
 local CONTINENT_BUTTON_SPACING = 4
-local CONTINENT_CONTAINER_MARGIN_X = -10
+local CONTINENT_CONTAINER_MARGIN_X = 10
 local CONTINENT_CONTAINER_MARGIN_Y = -10
 
 local function ResolveHighlightedShortcutMapID(mapID)
@@ -55,7 +55,7 @@ end
 local function CreateContinentShortcutButton(parent, entry, yOffset, mapCanvas)
     local button = CreateFrame("Button", nil, parent, "BackdropTemplate")
     button:SetSize(CONTINENT_BUTTON_WIDTH, CONTINENT_BUTTON_HEIGHT)
-    button:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, yOffset)
+    button:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, yOffset)
     button:SetBackdrop({
         bgFile = "Interface\\Buttons\\WHITE8X8",
         edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -98,7 +98,7 @@ function LiminalWebMapCanvasMixin:BuildContinentShortcuts()
         CONTINENT_BUTTON_WIDTH,
         #CONTINENT_BUTTONS * CONTINENT_BUTTON_HEIGHT + (#CONTINENT_BUTTONS - 1) * CONTINENT_BUTTON_SPACING
     )
-    container:SetPoint("TOPRIGHT", self, "TOPRIGHT", CONTINENT_CONTAINER_MARGIN_X, CONTINENT_CONTAINER_MARGIN_Y)
+    container:SetPoint("TOPLEFT", self, "TOPLEFT", CONTINENT_CONTAINER_MARGIN_X, CONTINENT_CONTAINER_MARGIN_Y)
     container:SetFrameLevel(math.max(host:GetFrameLevel(), self:GetFrameLevel()) + 25)
 
     self.continentButtons = {}

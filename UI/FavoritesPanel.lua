@@ -22,7 +22,7 @@ local ROW_SPACING = 2
 local ROW_STEP = ROW_HEIGHT + ROW_SPACING
 local SCROLL_INSET_LEFT = 8
 local SCROLL_INSET_RIGHT = 8
-local SCROLL_BAR_WIDTH = 16
+local SCROLL_BAR_WIDTH = 10
 
 FavoritesPanel.DragState = DragState
 FavoritesPanel.MenuState = MenuState
@@ -403,12 +403,12 @@ function FavoritesPanel:RefreshRows()
     self.frame:SetHeight(desiredHeight)
 
     local needsScroll = (HEADER_CHROME_HEIGHT + contentHeight + BOTTOM_PADDING) > MAX_PANEL_HEIGHT
-    local rightInset = needsScroll and -(SCROLL_INSET_RIGHT + SCROLL_BAR_WIDTH) or -SCROLL_INSET_RIGHT
+    local rightInset = needsScroll and -(SCROLL_INSET_RIGHT + SCROLL_BAR_WIDTH + 4) or -SCROLL_INSET_RIGHT
     self.scrollFrame:ClearAllPoints()
     self.scrollFrame:SetPoint("TOPLEFT", self.contentHost, "TOPLEFT", SCROLL_INSET_LEFT, -6)
     self.scrollFrame:SetPoint("BOTTOMRIGHT", self.contentHost, "BOTTOMRIGHT", rightInset, 6)
 
-    local childWidth = math.max(120, PANEL_WIDTH - 14 - SCROLL_INSET_LEFT - (needsScroll and (SCROLL_INSET_RIGHT + SCROLL_BAR_WIDTH) or SCROLL_INSET_RIGHT))
+    local childWidth = math.max(120, PANEL_WIDTH - 14 - SCROLL_INSET_LEFT - (needsScroll and (SCROLL_INSET_RIGHT + SCROLL_BAR_WIDTH + 4) or SCROLL_INSET_RIGHT))
     self.scrollChild:SetWidth(childWidth)
     self.scrollChild:SetHeight(math.max(1, contentHeight))
 
@@ -488,17 +488,28 @@ function FavoritesPanel:Build(parentFrame)
     scrollChild:SetSize(PANEL_WIDTH - 32, 1)
     scrollFrame:SetScrollChild(scrollChild)
 
-    local scrollBar = CreateFrame("Slider", "LiminalWebFavoritesScrollBar", contentHost, "UIPanelScrollBarTemplate")
-    scrollBar:SetPoint("TOPRIGHT", contentHost, "TOPRIGHT", -4, -22)
-    scrollBar:SetPoint("BOTTOMRIGHT", contentHost, "BOTTOMRIGHT", -4, 22)
-    scrollBar:SetMinMaxValues(0, 0)
-    scrollBar:SetValueStep(ROW_STEP)
-    scrollBar:SetValue(0)
-    scrollBar:Hide()
+    local scrollBar = CreateFrame("Slider", "LiminalWebFavoritesScrollBar", contentHost, "BackdropTemplate")
+    scrollBar:SetOrientation("VERTICAL")
+    scrollBar:SetWidth(SCROLL_BAR_WIDTH)
+    scrollBar:SetPoint("TOPRIGHT", contentHost, "TOPRIGHT", -6, -8)
+    scrollBar:SetPoint("BOTTOMRIGHT", contentHost, "BOTTOMRIGHT", -6, 8)
+    scrollBar:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+    })
+    scrollBar:SetBackdropColor(0.05, 0.05, 0.05, 0.45)
+
+    local thumbTexture = scrollBar:CreateTexture(nil, "OVERLAY")
+    thumbTexture:SetSize(SCROLL_BAR_WIDTH - 2, 34)
+    thumbTexture:SetColorTexture(0.68, 0.58, 0.36, 0.85)
+    scrollBar:SetThumbTexture(thumbTexture)
 
     scrollBar:SetScript("OnValueChanged", function(_, value)
         scrollFrame:SetVerticalScroll(value)
     end)
+    scrollBar:SetMinMaxValues(0, 0)
+    scrollBar:SetValueStep(ROW_STEP)
+    scrollBar:SetValue(0)
+    scrollBar:Hide()
 
     scrollFrame:SetScript("OnMouseWheel", function(_, delta)
         local minVal, maxVal = scrollBar:GetMinMaxValues()
