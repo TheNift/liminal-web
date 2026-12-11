@@ -70,6 +70,7 @@ Inns.list = {
 
 local projectionCache = {}
 local cityAreaLookup = nil
+local innsByID = nil
 
 local function GetCityAreaLookup()
     if cityAreaLookup then
@@ -82,6 +83,26 @@ local function GetCityAreaLookup()
         end
     end
     return cityAreaLookup
+end
+
+local function GetInnsByID()
+    if innsByID then
+        return innsByID
+    end
+    innsByID = {}
+    for _, inn in ipairs(Inns.list) do
+        if inn.id then
+            innsByID[inn.id] = inn
+        end
+    end
+    return innsByID
+end
+
+function Inns:GetInnByID(innID)
+    if type(innID) ~= "string" or innID == "" then
+        return nil
+    end
+    return GetInnsByID()[innID]
 end
 
 function Inns:IsCityArea(areaName)

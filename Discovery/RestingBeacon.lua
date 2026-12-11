@@ -194,12 +194,14 @@ local function BuildStatusPayload()
     local isResting = IsValidInnOrCityResting()
     local zoneName = SanitizeField(GetRealZoneText and GetRealZoneText() or "")
     local subzoneName = SanitizeField(GetSubZoneText and GetSubZoneText() or "")
+    local taxiScore = ns.Database and ns.Database:GetTaxiScore() or 0
     return string.format(
-        "S|%s|%s|%s|%s",
+        "S|%s|%s|%s|%s|%d",
         ns.constants.ADDON_COMM_VERSION,
         isResting and "1" or "0",
         zoneName,
-        subzoneName
+        subzoneName,
+        taxiScore
     )
 end
 
@@ -212,9 +214,16 @@ local function ParseAddonPayload(rawPayload)
         return { kind = "Q", version = version }
     end
     if kind == "S" then
-        local restingFlag, zoneName, subzoneName = remainder:match("^([01])|([^|]*)|?(.*)$")
+        local restingFlag, zoneName, tail = remainder:match("^([01])|([^|]*)|?(.*)$")
         if not restingFlag then
             return nil
+        end
+        local subzoneName, scoreToken = (tail or ""):match("^([^|]*)|?(.*)$")
+        local parsedScore = tonumber(scoreToken)
+        if parsedScore and parsedScore >= 0 then
+            parsedScore = math.floor(parsedScore)
+        else
+            parsedScore = nil
         end
         return {
             kind = "S",
@@ -222,6 +231,7 @@ local function ParseAddonPayload(rawPayload)
             isResting = restingFlag == "1",
             zone = zoneName or "",
             subzone = subzoneName or "",
+            taxiScore = parsedScore,
         }
     end
     return nil
@@ -234,6 +244,10 @@ local function PruneRecentlyWhispered(now)
             RestingBeacon.recentlyWhispered[normalizedName] = nil
         end
     end
+end
+
+function RestingBeacon:IsLocalPlayerResting()
+    return IsValidInnOrCityResting()
 end
 
 function RestingBeacon:Subscribe(callback)
@@ -255,6 +269,7 @@ function RestingBeacon:GetLocalStatus()
         isResting = IsValidInnOrCityResting(),
         zone = SanitizeField(GetRealZoneText and GetRealZoneText() or ""),
         subzone = SanitizeField(GetSubZoneText and GetSubZoneText() or ""),
+        taxiScore = ns.Database and ns.Database:GetTaxiScore() or 0,
         updatedAt = GetTime(),
         source = "SELF",
     }
@@ -345,24 +360,22 @@ function RestingBeacon:ProbePlayers(players, forceRefresh)
     local probeCooldown = ns.constants.RESTING_PROBE_COOLDOWN_SECONDS
 
     for _, entry in ipairs(players) do
-        if not (entry and entry.isSharedNetworkHost) then
-            local fullName = entry and entry.name
-            local normalized = ns:NormalizePlayerName(fullName)
-            if normalized ~= "" and normalized ~= selfNormalized and not self.queuedLookup[normalized] then
-                local lastProbe = self.lastProbedAt[normalized] or 0
-                local record = self:GetPeerStatus(fullName)
-                local hasFreshWhisperRecord = record ~= nil and record.source == "WHISPER" and (now - record.updatedAt) < probeCooldown
-                local hasFreshGuildRecord = record ~= nil and record.source == "GUILD" and (now - record.updatedAt) < probeCooldown
-                local probedRecently = (now - lastProbe) < probeCooldown
+        local fullName = entry and entry.name
+        local normalized = ns:NormalizePlayerName(fullName)
+        if normalized ~= "" and normalized ~= selfNormalized and not self.queuedLookup[normalized] then
+            local lastProbe = self.lastProbedAt[normalized] or 0
+            local record = self:GetPeerStatus(fullName)
+            local hasFreshWhisperRecord = record ~= nil and record.source == "WHISPER" and (now - record.updatedAt) < probeCooldown
+            local hasFreshGuildRecord = record ~= nil and record.source == "GUILD" and (now - record.updatedAt) < probeCooldown
+            local probedRecently = (now - lastProbe) < probeCooldown
 
-                local shouldProbe = forceRefresh or (not probedRecently and not hasFreshWhisperRecord and not hasFreshGuildRecord)
-                if shouldProbe then
-                    self.queuedLookup[normalized] = true
-                    table.insert(self.probeQueue, {
-                        name = fullName,
-                        normalized = normalized,
-                    })
-                end
+            local shouldProbe = forceRefresh or (not probedRecently and not hasFreshWhisperRecord and not hasFreshGuildRecord)
+            if shouldProbe then
+                self.queuedLookup[normalized] = true
+                table.insert(self.probeQueue, {
+                    name = fullName,
+                    normalized = normalized,
+                })
             end
         end
     end
@@ -493,6 +506,7 @@ function RestingBeacon.HandleAddonMessage(_, prefix, rawPayload, distribution, s
             isResting = message.isResting,
             zone = message.zone,
             subzone = message.subzone,
+            taxiScore = message.taxiScore,
             updatedAt = GetTime(),
             source = safeDistribution,
         }

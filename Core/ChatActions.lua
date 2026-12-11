@@ -16,6 +16,20 @@ local function GetOpenChatFunc()
     return _G.ChatFrame_OpenChat
 end
 
+local function GetSendChatMessageFunc()
+    if C_ChatInfo and C_ChatInfo.SendChatMessage then
+        return C_ChatInfo.SendChatMessage
+    end
+    return rawget(_G, "SendChatMessage")
+end
+
+local function IsChatLockedDown()
+    if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+        return true
+    end
+    return false
+end
+
 function ChatActions:FormatPresetMessage(template, playerName, innData)
     local rawTemplate = template or ns.Database:Get("presetWhisper") or ""
     local innName = (innData and innData.name) or ""
@@ -33,9 +47,12 @@ function ChatActions:FormatPresetMessage(template, playerName, innData)
     return formatted
 end
 
-function ChatActions:OpenEmptyWhisper(playerName)
+function ChatActions:OpenEmptyWhisper(playerName, innData)
     if type(playerName) ~= "string" or playerName == "" then
         return
+    end
+    if ns.TravelTracker then
+        ns.TravelTracker:RecordArrangedContact(playerName, innData, "WHISPER")
     end
     local sendTell = GetSendTellFunc()
     if sendTell then
@@ -47,10 +64,37 @@ function ChatActions:OpenPresetWhisper(playerName, innData)
     if type(playerName) ~= "string" or playerName == "" then
         return
     end
+    if ns.TravelTracker then
+        ns.TravelTracker:RecordArrangedContact(playerName, innData, "WHISPER")
+    end
     local openChat = GetOpenChatFunc()
     if not openChat then
         return
     end
     local message = self:FormatPresetMessage(ns.Database:Get("presetWhisper"), playerName, innData)
     openChat("/w " .. playerName .. " " .. message)
+end
+
+function ChatActions:SendAutoThankYou(playerName, innData)
+    if type(playerName) ~= "string" or playerName == "" then
+        return false
+    end
+    if IsChatLockedDown() then
+        return false
+    end
+    local template = ns.Database:Get("autoThankYouMessage") or ""
+    local trimmed = template:gsub("^%s+", ""):gsub("%s+$", "")
+    if trimmed == "" then
+        return false
+    end
+    local message = self:FormatPresetMessage(trimmed, playerName, innData)
+    if message == "" then
+        return false
+    end
+    local sendChat = GetSendChatMessageFunc()
+    if not sendChat then
+        return false
+    end
+    local ok = pcall(sendChat, message, "WHISPER", nil, playerName)
+    return ok == true
 end

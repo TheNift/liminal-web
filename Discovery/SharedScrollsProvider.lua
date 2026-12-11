@@ -168,6 +168,9 @@ function SharedScrollsProvider:BindLibrary()
 
         lib.RegisterCallback(self, "Coming", function(_, mageName)
             local displayName = ns.SecretGuards:SafeString(mageName) or "A Mage"
+            if ns.TravelTracker and mageName then
+                ns.TravelTracker:RecordTaxiGuest(mageName)
+            end
             PrintStatusMessage(displayName .. " requested a teleport (party invite sent).")
         end)
 
@@ -283,6 +286,7 @@ function SharedScrollsProvider:GetHostsForInn(innData)
                         isSharedNetworkHost = true,
                         sharedHostName = fullName,
                         matchesSelectedInn = IsHostSubzoneMatchingInn(host, innData),
+                        taxiScore = nil,
                     })
                 end
             end
@@ -316,7 +320,7 @@ function SharedScrollsProvider:HandleAnswered(hostName, accepted, detail)
     end
 end
 
-function SharedScrollsProvider:RequestAutoInvite(playerEntry)
+function SharedScrollsProvider:RequestAutoInvite(playerEntry, innData)
     if not self:IsAvailable() or not self.lib.Ask then
         return false
     end
@@ -338,6 +342,9 @@ function SharedScrollsProvider:RequestAutoInvite(playerEntry)
     self.askState = AskState.ASKING
     self.pendingHostName = targetName
     self.pendingHostNormalized = ns:NormalizePlayerName(targetName)
+    if ns.TravelTracker then
+        ns.TravelTracker:RecordArrangedContact(targetName, innData, "AUTO_INVITE")
+    end
     local displayName = (type(playerEntry) == "table" and playerEntry.displayName) or targetName
     PrintStatusMessage("Requested auto-invite from " .. displayName .. "...")
     return true

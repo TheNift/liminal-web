@@ -83,14 +83,18 @@ function PlayerActionMenu:Show(anchorFrame, playerEntry, innData)
 
         rootDescription:CreateTitle(titleText)
 
+        if playerEntry.taxiScore ~= nil then
+            rootDescription:CreateTitle("|cffffd100Taxi Score: " .. tostring(playerEntry.taxiScore) .. "|r")
+        end
+
         if playerEntry.isSharedNetworkHost and ns.SharedScrollsProvider and ns.SharedScrollsProvider:IsAvailable() then
             rootDescription:CreateButton("Request Auto-Invite", function()
-                ns.SharedScrollsProvider:RequestAutoInvite(playerEntry)
+                ns.SharedScrollsProvider:RequestAutoInvite(playerEntry, innData)
             end)
         end
 
         rootDescription:CreateButton("Whisper", function()
-            ns.ChatActions:OpenEmptyWhisper(playerEntry.name)
+            ns.ChatActions:OpenEmptyWhisper(playerEntry.name, innData)
         end)
 
         rootDescription:CreateButton("Preset Whisper", function()
@@ -98,7 +102,7 @@ function PlayerActionMenu:Show(anchorFrame, playerEntry, innData)
         end)
 
         rootDescription:CreateButton("Invite", function()
-            ns.GroupActions:InviteOrRequest(playerEntry)
+            ns.GroupActions:InviteOrRequest(playerEntry, innData)
         end)
     end)
 

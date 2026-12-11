@@ -282,15 +282,18 @@ function PlayerList:ShowRowTooltip(row)
         local subzone = entry.restingSubzone or ""
         if entry.isSharedNetworkHost then
             if subzone ~= "" and subzone ~= entry.area then
-                GameTooltip:AddLine("Resting (" .. subzone .. ", Auto-Invite)", 0.2, 1, 0.35)
+                GameTooltip:AddLine("Resting (" .. subzone .. ", Auto-invite)", 0.2, 1, 0.35)
             else
-                GameTooltip:AddLine("Resting (Auto-Invite Host)", 0.2, 1, 0.35)
+                GameTooltip:AddLine("Resting (Auto-invite Host)", 0.2, 1, 0.35)
             end
         elseif subzone ~= "" and subzone ~= entry.area then
             GameTooltip:AddLine("Resting (" .. subzone .. ")", 0.2, 1, 0.35)
         else
             GameTooltip:AddLine("Resting", 0.2, 1, 0.35)
         end
+    end
+    if entry.taxiScore ~= nil then
+        GameTooltip:AddLine("Taxi Score: " .. tostring(entry.taxiScore), 1, 0.82, 0)
     end
     if entry.level and entry.level > 0 then
         local classLabel = entry.className ~= "" and (" " .. entry.className) or ""
@@ -444,7 +447,10 @@ function PlayerList:InitializeRowFrame(button, elementData)
     end
 
     button.NameText:SetText(FormatClassColoredName(playerEntry))
-    if playerEntry.isResting then
+    if playerEntry.isSharedNetworkHost then
+        button.LevelText:SetText("Auto-invite")
+        button.LevelText:SetTextColor(0.25, 0.95, 0.8)
+    elseif playerEntry.isResting then
         button.LevelText:SetText("Resting")
         button.LevelText:SetTextColor(0.2, 1, 0.35)
     elseif playerEntry.level and playerEntry.level > 0 then

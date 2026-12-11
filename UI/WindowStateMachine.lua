@@ -69,6 +69,10 @@ function WindowStateMachine:CloseWindow()
     if ns.PlayerActionMenu then
         ns.PlayerActionMenu:Close()
     end
+    if ns.FavoritesPanel then
+        ns.FavoritesPanel:FinishDrag(false)
+        ns.FavoritesPanel:CloseContextMenu()
+    end
 end
 
 function WindowStateMachine:ToggleWindow()
@@ -133,6 +137,10 @@ function WindowStateMachine:HandleCombatEntered()
     end
     if ns.PlayerActionMenu then
         ns.PlayerActionMenu:Close()
+    end
+    if ns.FavoritesPanel then
+        ns.FavoritesPanel:FinishDrag(false)
+        ns.FavoritesPanel:CloseContextMenu()
     end
     if ns.PartyTeleportButton then
         ns.PartyTeleportButton:ClosePicker()

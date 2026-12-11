@@ -70,12 +70,18 @@ end
 function LiminalWebHearthstonePinMixin:OnLoad()
     self:UseFrameLevelType("PIN_FRAME_LEVEL_AREA_POI")
     self:SetScalingLimits(1, 0.85, 1.35)
+    if self.SetPassThroughButtons then
+        self:SetPassThroughButtons()
+    end
     ApplyPinAppearance(self, nil)
 end
 
 function LiminalWebHearthstonePinMixin:OnAcquired(innData, normalizedX, normalizedY)
     self.innData = innData
     self:SetPosition(normalizedX, normalizedY)
+    if self.SetPassThroughButtons then
+        self:SetPassThroughButtons()
+    end
     ApplyPinAppearance(self, innData)
 
     local ringColor = FACTION_RING_COLORS[innData.faction] or FACTION_RING_COLORS.Both
@@ -92,14 +98,10 @@ function LiminalWebHearthstonePinMixin:OnReleased()
     end
 end
 
-function LiminalWebHearthstonePinMixin:OnMouseEnter()
+function LiminalWebHearthstonePinMixin:PopulateTooltip()
     if not self.innData then
         return
     end
-    if self.Highlight then
-        self.Highlight:Show()
-    end
-
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(self.innData.name, 1, 0.82, 0)
     if self.innData.zoneName and self.innData.zoneName ~= self.innData.name then
@@ -113,7 +115,22 @@ function LiminalWebHearthstonePinMixin:OnMouseEnter()
     end
     local targetLabel = ns.Database:Get("magesOnly") and "Mages" or "players"
     GameTooltip:AddLine("Left-click to view online " .. targetLabel, 0.2, 1, 0.2)
+    if ns.Database and ns.Database:IsFavoriteInn(self.innData.id) then
+        GameTooltip:AddLine("Right-click to remove favorite", 1, 0.82, 0)
+    else
+        GameTooltip:AddLine("Right-click to favorite", 1, 0.82, 0)
+    end
     GameTooltip:Show()
+end
+
+function LiminalWebHearthstonePinMixin:OnMouseEnter()
+    if not self.innData then
+        return
+    end
+    if self.Highlight then
+        self.Highlight:Show()
+    end
+    self:PopulateTooltip()
 end
 
 function LiminalWebHearthstonePinMixin:OnMouseLeave()
@@ -126,8 +143,16 @@ function LiminalWebHearthstonePinMixin:OnMouseLeave()
 end
 
 function LiminalWebHearthstonePinMixin:OnMouseClickAction(button)
-    if button == "LeftButton" and self.innData then
+    if not self.innData then
+        return
+    end
+    if button == "LeftButton" then
         ns.WindowStateMachine:OpenPlayerList(self, self.innData)
         ns.DiscoveryManager:QueryInn(self.innData, false)
+    elseif button == "RightButton" then
+        ns.Database:ToggleFavoriteInn(self.innData.id)
+        if GameTooltip:GetOwner() == self then
+            self:PopulateTooltip()
+        end
     end
 end

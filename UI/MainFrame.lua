@@ -239,6 +239,9 @@ function MainFrame:Build()
 
     ns.PlayerList:Build(frame)
     ns.SettingsDrawer:Build(frame)
+    if ns.FavoritesPanel then
+        ns.FavoritesPanel:Build(frame)
+    end
     if ns.PartyTeleportButton then
         ns.PartyTeleportButton:Build(frame, titleContainer, statusText, settingsButton)
     end
@@ -288,6 +291,9 @@ function MainFrame:SyncWithWindowState(snapshot)
     self.syncingVisibility = false
 
     ns.SettingsDrawer:SyncWithWindowState(snapshot)
+    if ns.FavoritesPanel then
+        ns.FavoritesPanel:SyncWithWindowState(snapshot)
+    end
     ns.PlayerList:SyncWithWindowState(snapshot, self.mapCanvas)
 end
 

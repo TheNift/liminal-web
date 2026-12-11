@@ -31,21 +31,42 @@ local function IsRecordValidForEntry(record, entry)
     return recordZone:lower() == entryArea:lower()
 end
 
+local function DoesSubzoneMatchInn(subzone, zone, innData)
+    if not innData then
+        return false
+    end
+    local innName = type(innData.name) == "string" and innData.name:lower() or ""
+    if innName == "" then
+        return false
+    end
+    local subzoneLower = type(subzone) == "string" and subzone:lower() or ""
+    if subzoneLower ~= "" and (subzoneLower == innName or subzoneLower:find(innName, 1, true) ~= nil) then
+        return true
+    end
+    if innData.isCity then
+        local zoneLower = type(zone) == "string" and zone:lower() or ""
+        if zoneLower ~= "" and zoneLower == innName then
+            return true
+        end
+    end
+    return false
+end
+
 local function SortMergedPlayers(left, right)
     local leftResting = left.isResting == true
     local rightResting = right.isResting == true
     if leftResting ~= rightResting then
         return leftResting
     end
-    local leftShared = left.isSharedNetworkHost == true
-    local rightShared = right.isSharedNetworkHost == true
-    if leftShared ~= rightShared then
-        return leftShared
-    end
     local leftMatchedInn = left.matchesSelectedInn == true
     local rightMatchedInn = right.matchesSelectedInn == true
     if leftMatchedInn ~= rightMatchedInn then
         return leftMatchedInn
+    end
+    local leftShared = left.isSharedNetworkHost == true
+    local rightShared = right.isSharedNetworkHost == true
+    if leftShared ~= rightShared then
+        return leftShared
     end
     if left.level ~= right.level then
         return (left.level or 0) > (right.level or 0)
@@ -62,7 +83,10 @@ local function BuildMergedPlayers(basePlayers, innData)
         local isValid = IsRecordValidForEntry(record, entry)
         local nextIsResting = isValid and record.isResting == true or false
         local nextSubzone = isValid and (record.subzone or "") or ""
+        local nextZone = isValid and (record.zone or "") or (entry.area or "")
         local nextHasBeacon = isValid
+        local nextMatchesInn = nextIsResting and DoesSubzoneMatchInn(nextSubzone, nextZone, innData) or false
+        local nextTaxiScore = isValid and record.taxiScore or nil
 
         local mergedEntry = {
             name = entry.name,
@@ -79,7 +103,8 @@ local function BuildMergedPlayers(basePlayers, innData)
             hasAddonBeacon = nextHasBeacon,
             isSharedNetworkHost = false,
             sharedHostName = nil,
-            matchesSelectedInn = false,
+            matchesSelectedInn = nextMatchesInn,
+            taxiScore = nextTaxiScore,
         }
 
         local normalized = ns:NormalizePlayerName(entry.name)
@@ -94,12 +119,17 @@ local function BuildMergedPlayers(basePlayers, innData)
         for _, host in ipairs(sharedHosts) do
             local normalized = ns:NormalizePlayerName(host.name)
             local existing = normalized ~= "" and byNormalized[normalized] or nil
+            local beaconRecord = ns.RestingBeacon and ns.RestingBeacon:GetPeerStatus(host.name) or nil
+            local beaconScore = beaconRecord and beaconRecord.taxiScore or nil
+            local hostMatchesInn = host.matchesSelectedInn == true
+                or DoesSubzoneMatchInn(host.restingSubzone, host.area, innData)
+
             if existing then
                 existing.isResting = true
                 existing.isSharedNetworkHost = true
                 existing.sharedHostName = host.sharedHostName or host.name
                 existing.hasAddonBeacon = true
-                existing.matchesSelectedInn = host.matchesSelectedInn == true
+                existing.matchesSelectedInn = hostMatchesInn or existing.matchesSelectedInn == true
                 if host.restingSubzone and host.restingSubzone ~= "" then
                     existing.restingSubzone = host.restingSubzone
                 end
@@ -112,7 +142,14 @@ local function BuildMergedPlayers(basePlayers, innData)
                 if not existing.guid and host.guid then
                     existing.guid = host.guid
                 end
+                if existing.taxiScore == nil and beaconScore ~= nil then
+                    existing.taxiScore = beaconScore
+                end
             else
+                host.matchesSelectedInn = hostMatchesInn
+                if host.taxiScore == nil and beaconScore ~= nil then
+                    host.taxiScore = beaconScore
+                end
                 if normalized ~= "" then
                     byNormalized[normalized] = host
                 end
@@ -140,6 +177,7 @@ local function HavePlayerListsChanged(previousList, nextList)
             or prevEntry.restingSubzone ~= nextEntry.restingSubzone
             or prevEntry.matchesSelectedInn ~= nextEntry.matchesSelectedInn
             or prevEntry.hasAddonBeacon ~= nextEntry.hasAddonBeacon
+            or prevEntry.taxiScore ~= nextEntry.taxiScore
         then
             return true
         end

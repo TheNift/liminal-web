@@ -3,8 +3,8 @@ local _, ns = ...
 local SettingsDrawer = ns:RegisterModule("SettingsDrawer")
 
 local DRAWER_WIDTH = 286
-local DRAWER_HEIGHT_INSTALLED = 516
-local DRAWER_HEIGHT_WITH_LINK = 560
+local DRAWER_HEIGHT_INSTALLED = 530
+local DRAWER_HEIGHT_WITH_LINK = 578
 local SHARED_SCROLLS_URL = "https://www.curseforge.com/wow/addons/libsharedscrollsnetwork"
 
 local KeybindCaptureState = {
@@ -85,6 +85,20 @@ local function CreateCheckbox(parent, label, tooltipText, yOffset, dbKey, onChan
     return checkbox
 end
 
+local function UpdateCharCountLabel(label, text)
+    if not label then
+        return
+    end
+    local length = #(text or "")
+    local limit = ns.constants.MAX_CHAT_LENGTH
+    label:SetText(string.format("%d / %d", length, limit))
+    if length >= limit then
+        label:SetTextColor(1, 0.3, 0.3)
+    else
+        label:SetTextColor(0.7, 0.7, 0.7)
+    end
+end
+
 function SettingsDrawer:SetKeybindCaptureState(nextState)
     if nextState == KeybindCaptureState.CAPTURING and InCombatLockdown() then
         nextState = KeybindCaptureState.IDLE
@@ -116,6 +130,9 @@ function SettingsDrawer:ClearTransientState()
     end
     if self.frame.PresetEditBox then
         self.frame.PresetEditBox:ClearFocus()
+    end
+    if self.frame.ThankYouEditBox then
+        self.frame.ThankYouEditBox:ClearFocus()
     end
     if self.frame.SharedLibLinkBox then
         self.frame.SharedLibLinkBox:ClearFocus()
@@ -156,17 +173,25 @@ function SettingsDrawer:ApplyKeybind(newKey)
 end
 
 function SettingsDrawer:UpdateCharCount(text)
-    if not self.frame or not self.frame.CharCountText then
+    if not self.frame then
         return
     end
-    local length = #(text or "")
-    local limit = ns.constants.MAX_CHAT_LENGTH
-    self.frame.CharCountText:SetText(string.format("%d / %d", length, limit))
-    if length >= limit then
-        self.frame.CharCountText:SetTextColor(1, 0.3, 0.3)
-    else
-        self.frame.CharCountText:SetTextColor(0.7, 0.7, 0.7)
+    UpdateCharCountLabel(self.frame.CharCountText, text)
+end
+
+function SettingsDrawer:UpdateThankYouCharCount(text)
+    if not self.frame then
+        return
     end
+    UpdateCharCountLabel(self.frame.ThankYouCharCountText, text)
+end
+
+function SettingsDrawer:RefreshThankYouInputAlpha()
+    if not self.frame or not self.frame.ThankYouInputFrame then
+        return
+    end
+    local enabled = ns.Database:Get("autoThankYouEnabled") == true
+    self.frame.ThankYouInputFrame:SetAlpha(enabled and 1 or 0.55)
 end
 
 function SettingsDrawer:RefreshSharedLibraryStatus(sharedAvailable)
@@ -200,6 +225,15 @@ function SettingsDrawer:RefreshControls()
         self.frame.PresetEditBox:SetText(preset)
     end
     self:UpdateCharCount(preset)
+
+    local thankYouText = ns.Database:Get("autoThankYouMessage") or ""
+    if self.frame.ThankYouEditBox:GetText() ~= thankYouText then
+        self.frame.ThankYouEditBox:SetText(thankYouText)
+    end
+    self:UpdateThankYouCharCount(thankYouText)
+    self.frame.AutoThankYouCheck:SetChecked(ns.Database:Get("autoThankYouEnabled"))
+    self:RefreshThankYouInputAlpha()
+
     self:RefreshKeybindLabel()
 
     self.frame.MagesOnlyCheck:SetChecked(ns.Database:Get("magesOnly"))
@@ -265,16 +299,16 @@ function SettingsDrawer:Build(parentFrame)
     local content = frame.Inset or frame
 
     local presetHeading = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    presetHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -14)
+    presetHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -12)
     presetHeading:SetText("Preset Whisper Message")
 
     local charCount = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    charCount:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -15)
+    charCount:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -13)
     frame.CharCountText = charCount
 
     local presetInputFrame = CreateFrame("ScrollFrame", "LiminalWebPresetInput", content, "InputScrollFrameTemplate")
-    presetInputFrame:SetSize(DRAWER_WIDTH - 42, 74)
-    presetInputFrame:SetPoint("TOPLEFT", presetHeading, "BOTTOMLEFT", 2, -6)
+    presetInputFrame:SetSize(DRAWER_WIDTH - 42, 56)
+    presetInputFrame:SetPoint("TOPLEFT", presetHeading, "BOTTOMLEFT", 2, -5)
     presetInputFrame.maxLetters = ns.constants.MAX_CHAT_LENGTH
     presetInputFrame.instructions = "Enter whisper message..."
     presetInputFrame.hideCharCount = true
@@ -303,19 +337,65 @@ function SettingsDrawer:Build(parentFrame)
     frame.PresetEditBox = editBox
 
     local placeholderHint = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    placeholderHint:SetPoint("TOPLEFT", presetInputFrame, "BOTTOMLEFT", 0, -6)
+    placeholderHint:SetPoint("TOPLEFT", presetInputFrame, "BOTTOMLEFT", 0, -5)
     placeholderHint:SetWidth(DRAWER_WIDTH - 36)
     placeholderHint:SetJustifyH("LEFT")
     placeholderHint:SetTextColor(0.68, 0.68, 0.68)
     placeholderHint:SetText("Tokens: {inn}, {zone}, {player}")
 
+    frame.AutoThankYouCheck = CreateCheckbox(
+        content,
+        "Auto Thank You Whisper",
+        "Automatically whisper a thank you message after teleporting via a Liminal Web trip.",
+        -111,
+        "autoThankYouEnabled",
+        function()
+            SettingsDrawer:RefreshThankYouInputAlpha()
+        end
+    )
+
+    local thankYouCharCount = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    thankYouCharCount:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -116)
+    frame.ThankYouCharCountText = thankYouCharCount
+
+    local thankYouInputFrame = CreateFrame("ScrollFrame", "LiminalWebThankYouInput", content, "InputScrollFrameTemplate")
+    thankYouInputFrame:SetSize(DRAWER_WIDTH - 42, 36)
+    thankYouInputFrame:SetPoint("TOPLEFT", content, "TOPLEFT", 16, -138)
+    thankYouInputFrame.maxLetters = ns.constants.MAX_CHAT_LENGTH
+    thankYouInputFrame.instructions = "Enter thank you message..."
+    thankYouInputFrame.hideCharCount = true
+    if thankYouInputFrame.CharCount then
+        thankYouInputFrame.CharCount:Hide()
+    end
+    frame.ThankYouInputFrame = thankYouInputFrame
+
+    local thankYouEditBox = thankYouInputFrame.EditBox
+    if thankYouEditBox.Instructions then
+        thankYouEditBox.Instructions:SetText("Enter thank you message...")
+    end
+    thankYouEditBox:SetWidth(DRAWER_WIDTH - 58)
+    thankYouEditBox:SetMaxLetters(ns.constants.MAX_CHAT_LENGTH)
+    thankYouEditBox:SetFontObject("ChatFontNormal")
+    thankYouEditBox:SetAutoFocus(false)
+    thankYouEditBox:HookScript("OnTextChanged", function(self, userInput)
+        local text = self:GetText() or ""
+        SettingsDrawer:UpdateThankYouCharCount(text)
+        if userInput then
+            ns.Database:Set("autoThankYouMessage", text)
+        end
+    end)
+    thankYouEditBox:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+    end)
+    frame.ThankYouEditBox = thankYouEditBox
+
     local keybindHeading = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    keybindHeading:SetPoint("TOPLEFT", placeholderHint, "BOTTOMLEFT", -2, -16)
+    keybindHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -184)
     keybindHeading:SetText("Window Keybind")
 
     local keybindButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
     keybindButton:SetSize(DRAWER_WIDTH - 42, 24)
-    keybindButton:SetPoint("TOPLEFT", keybindHeading, "BOTTOMLEFT", 0, -6)
+    keybindButton:SetPoint("TOPLEFT", keybindHeading, "BOTTOMLEFT", 0, -5)
     keybindButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     keybindButton:SetScript("OnClick", function(_, buttonName)
         if buttonName == "RightButton" then
@@ -359,7 +439,7 @@ function SettingsDrawer:Build(parentFrame)
         content,
         "Mages Only",
         "Limit player searches to Mages. Uncheck to include all classes (Scroll of Liminal Passage works on any resting party member).",
-        -196,
+        -234,
         "magesOnly"
     )
 
@@ -367,7 +447,7 @@ function SettingsDrawer:Build(parentFrame)
         content,
         "Hide Opposing Faction Inns",
         "Hide inns controlled exclusively by the opposing faction while keeping neutral hubs visible.",
-        -226,
+        -260,
         "hideOpposingFactionInns",
         function()
             if ns.MainFrame and ns.MainFrame.mapCanvas then
@@ -380,7 +460,7 @@ function SettingsDrawer:Build(parentFrame)
         content,
         "Show Scroll & Rest Status",
         "Display your Scroll of Liminal Passage count and resting indicator in the top bar.",
-        -256,
+        -286,
         "showStatusBadges",
         function()
             if ns.MainFrame then
@@ -393,7 +473,7 @@ function SettingsDrawer:Build(parentFrame)
         content,
         "Show Minimap Button",
         "Display the Liminal Web hearthstone button on the minimap edge.",
-        -286,
+        -312,
         "showMinimapButton",
         function()
             if ns.MinimapButton then
@@ -406,7 +486,7 @@ function SettingsDrawer:Build(parentFrame)
         content,
         "Host on Shared Scrolls Network",
         nil,
-        -316,
+        -338,
         "hostOnSharedNetwork",
         function(checked)
             if ns.SharedScrollsProvider then
@@ -420,7 +500,8 @@ function SettingsDrawer:Build(parentFrame)
     hostSharedCheck:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Host on Shared Scrolls Network", 1, 0.82, 0)
-        GameTooltip:AddLine("Opt in to share your resting location and auto-invite Mages via LibSharedScrollsNetwork-3.0.", 0.9, 0.9, 0.9, true)
+        GameTooltip:AddLine("Share your resting location and auto-invite Mages via LibSharedScrollsNetwork-3.0. Uncheck to opt out.", 0.9, 0.9, 0.9, true)
+        GameTooltip:AddLine("Your Taxi Score: " .. tostring(ns.Database:GetTaxiScore()), 1, 0.82, 0)
         if ns.SharedScrollsProvider and ns.SharedScrollsProvider:IsAvailable() then
             local isListed, reason = ns.SharedScrollsProvider:GetListingStatus()
             if isListed then
@@ -442,7 +523,7 @@ function SettingsDrawer:Build(parentFrame)
     frame.HostSharedNetworkCheck = hostSharedCheck
 
     local mapModeHeading = content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    mapModeHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -354)
+    mapModeHeading:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -372)
     mapModeHeading:SetText("Default Map View")
 
     local mapModeLabels = {
@@ -459,7 +540,7 @@ function SettingsDrawer:Build(parentFrame)
 
     local dropdown = CreateFrame("DropdownButton", nil, content, "WowStyle1DropdownTemplate")
     dropdown:SetWidth(DRAWER_WIDTH - 42)
-    dropdown:SetPoint("TOPLEFT", mapModeHeading, "BOTTOMLEFT", 0, -6)
+    dropdown:SetPoint("TOPLEFT", mapModeHeading, "BOTTOMLEFT", 0, -5)
     dropdown:SetupMenu(function(_, rootDescription)
         for _, modeKey in ipairs(mapModeOrder) do
             rootDescription:CreateRadio(
@@ -477,7 +558,7 @@ function SettingsDrawer:Build(parentFrame)
 
     local resetButton = CreateFrame("Button", nil, content, "UIPanelButtonTemplate")
     resetButton:SetSize(DRAWER_WIDTH - 42, 24)
-    resetButton:SetPoint("TOPLEFT", dropdown, "BOTTOMLEFT", 0, -12)
+    resetButton:SetPoint("TOPLEFT", dropdown, "BOTTOMLEFT", 0, -10)
     resetButton:SetText("Reset Defaults")
     resetButton:SetScript("OnClick", function()
         ns.Database:ResetDefaults()
@@ -499,11 +580,11 @@ function SettingsDrawer:Build(parentFrame)
     local sharedLibDivider = content:CreateTexture(nil, "ARTWORK")
     sharedLibDivider:SetColorTexture(0.45, 0.40, 0.30, 0.6)
     sharedLibDivider:SetHeight(1)
-    sharedLibDivider:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -446)
-    sharedLibDivider:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -446)
+    sharedLibDivider:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -460)
+    sharedLibDivider:SetPoint("TOPRIGHT", content, "TOPRIGHT", -14, -460)
 
     local sharedLibStatusText = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    sharedLibStatusText:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -456)
+    sharedLibStatusText:SetPoint("TOPLEFT", content, "TOPLEFT", 14, -470)
     sharedLibStatusText:SetPoint("RIGHT", content, "RIGHT", -14, 0)
     sharedLibStatusText:SetJustifyH("LEFT")
     frame.SharedLibStatusText = sharedLibStatusText

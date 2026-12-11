@@ -18,6 +18,7 @@ Core\Database.lua
 Core\ChatActions.lua
 Core\GroupActions.lua
 Data\Inns.lua
+Core\TravelTracker.lua
 Discovery\QueryStateMachine.lua
 Discovery\WhoProvider.lua
 Discovery\RestingBeacon.lua
@@ -26,12 +27,17 @@ Discovery\DiscoveryManager.lua
 Map\HearthstonePin.lua
 Map\HearthstonePin.xml
 Map\HearthstonePinProvider.lua
+Map\PlayerArrowPin.lua
+Map\PlayerArrowPin.xml
+Map\PlayerArrowPinProvider.lua
 Map\MapCanvas.lua
 Map\MapCanvas.xml
 UI\WindowStateMachine.lua
 UI\PlayerActionMenu.lua
 UI\PlayerList.lua
+UI\FavoritesPanel.lua
 UI\SettingsDrawer.lua
 UI\MinimapButton.lua
 UI\PartyTeleportButton.lua
+UI\QuickTeleportPrompt.lua
 UI\MainFrame.lua

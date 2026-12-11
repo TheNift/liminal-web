@@ -118,11 +118,15 @@ function GroupActions:RequestJoinParty(playerName)
     end
 end
 
-function GroupActions:InviteOrRequest(playerEntry)
+function GroupActions:InviteOrRequest(playerEntry, innData)
     local playerName = type(playerEntry) == "table" and playerEntry.name or playerEntry
     local knownGuid = type(playerEntry) == "table" and playerEntry.guid or nil
     if type(playerName) ~= "string" or playerName == "" then
         return
+    end
+
+    if ns.TravelTracker then
+        ns.TravelTracker:RecordArrangedContact(playerName, innData, "INVITE")
     end
 
     local status = self:DetectKnownPartyMembership(playerName, knownGuid)

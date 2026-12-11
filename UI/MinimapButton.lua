@@ -208,6 +208,7 @@ function MinimapButton:Build()
         end
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText("Liminal Web", 1, 0.82, 0)
+        GameTooltip:AddLine("Taxi Score: " .. tostring(ns.Database:GetTaxiScore()), 1, 0.82, 0)
         GameTooltip:AddLine("Left-click to toggle Liminal Web.", 0.9, 0.9, 0.9)
         GameTooltip:AddLine("Right-click to toggle Settings.", 0.9, 0.9, 0.9)
         GameTooltip:AddLine("Drag to move around the minimap.", 0.65, 0.65, 0.65)
